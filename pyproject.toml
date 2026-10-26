@@ -16,6 +16,7 @@ dependencies = [
 [project.scripts]
 slide-baseline = "slide_explainer.baseline:main"
 slide-extract = "slide_explainer.ingest.pdf_extractor:main"
+slide-map = "slide_explainer.agents.mapper:main"
 
 [dependency-groups]
 dev = [

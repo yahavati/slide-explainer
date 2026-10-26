@@ -18,7 +18,16 @@ from slide_explainer.llm.cost import PRICES, CallRecord, CostTracker, Usage, cos
 
 log = logging.getLogger(__name__)
 
-Content = list[str | Path]  # text parts and image files, in order
+
+@dataclass(frozen=True)
+class SmallImage:
+    """An image to send downscaled (e.g. the mapper only needs an overview)."""
+
+    path: Path
+    max_edge: int
+
+
+Content = list[str | Path | SmallImage]  # text parts and images, in order
 T = TypeVar("T", bound=BaseModel)
 
 
@@ -57,10 +66,7 @@ class AnthropicProvider:
         extra = {}
         if cfg.model in self.FALLBACK_MODELS:
             extra = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
-        blocks = [
-            _image_block(part) if isinstance(part, Path) else {"type": "text", "text": part}
-            for part in content
-        ]
+        blocks = [_to_block(part) for part in content]
         # Streaming avoids HTTP timeouts on long answers; we only need the final message.
         with self._client.beta.messages.stream(
             model=cfg.model,
@@ -87,9 +93,17 @@ class AnthropicProvider:
         return LLMResponse(text, msg.model, usage)
 
 
-def _image_block(path: Path) -> dict:
+def _to_block(part: str | Path | SmallImage) -> dict:
+    if isinstance(part, SmallImage):
+        return _image_block(part.path, part.max_edge)
+    if isinstance(part, Path):
+        return _image_block(part, IMAGE_MAX_EDGE)
+    return {"type": "text", "text": part}
+
+
+def _image_block(path: Path, max_edge: int) -> dict:
     img = Image.open(path)
-    img.thumbnail((IMAGE_MAX_EDGE, IMAGE_MAX_EDGE))  # only shrinks, keeps the aspect ratio
+    img.thumbnail((max_edge, max_edge))  # only shrinks, keeps the aspect ratio
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     data = base64.standard_b64encode(buf.getvalue()).decode()

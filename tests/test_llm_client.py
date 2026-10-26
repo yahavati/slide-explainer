@@ -5,7 +5,13 @@ import pytest
 from PIL import Image
 from pydantic import BaseModel
 
-from slide_explainer.llm.client import LLMClient, LLMInvalidJSON, LLMResponse, _image_block
+from slide_explainer.llm.client import (
+    LLMClient,
+    LLMInvalidJSON,
+    LLMResponse,
+    SmallImage,
+    _to_block,
+)
 from slide_explainer.llm.cost import CostTracker, Usage
 
 
@@ -89,10 +95,20 @@ def _decoded_size(block: dict) -> tuple[int, int]:
 def test_image_block_shrinks_large_images(tmp_path):
     path = tmp_path / "big.png"
     Image.new("RGB", (3000, 1500), "white").save(path)
-    assert _decoded_size(_image_block(path)) == (1568, 784)
+    assert _decoded_size(_to_block(path)) == (1568, 784)
 
 
 def test_image_block_keeps_small_images(tmp_path):
     path = tmp_path / "beamer.png"
     Image.new("RGB", (945, 532), "white").save(path)
-    assert _decoded_size(_image_block(path)) == (945, 532)
+    assert _decoded_size(_to_block(path)) == (945, 532)
+
+
+def test_small_image_is_sent_at_its_own_size(tmp_path):
+    path = tmp_path / "big.png"
+    Image.new("RGB", (3000, 1500), "white").save(path)
+    assert _decoded_size(_to_block(SmallImage(path, 768))) == (768, 384)
+
+
+def test_text_part_becomes_text_block():
+    assert _to_block("hello") == {"type": "text", "text": "hello"}
