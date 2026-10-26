@@ -1,0 +1,41 @@
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+load_dotenv()  # reads .env (API key, overrides) into environment variables
+
+STRONG_MODEL = "claude-opus-5-5"  # vision + reasoning: $4 / $20 per 1M tokens (in / out)
+CHEAP_MODEL = "claude-haiku-5-5"  # simple, high-volume jobs: $0.10 / $0.50 per 1M tokens
+
+
+@dataclass(frozen=True)
+class ModelConfig:
+    model: str
+    effort: str = "medium"  # thinking depth: low | medium | high | xhigh | max
+    max_tokens: int = 16000  # hard cap on output length (thinking counts toward it)
+
+
+AGENT_MODELS: dict[str, ModelConfig] = {
+    # Week 1
+    "baseline": ModelConfig(
+        os.getenv("SLIDE_EXPLAINER_BASELINE_MODEL", STRONG_MODEL), max_tokens=64000
+    ),
+    # Later weeks: strong model where understanding the slide matters
+    "mapper": ModelConfig(STRONG_MODEL, effort="high"),
+    "explainer": ModelConfig(STRONG_MODEL),
+    "summarizer": ModelConfig(STRONG_MODEL),
+    "quiz": ModelConfig(STRONG_MODEL),
+    "qa": ModelConfig(STRONG_MODEL),
+    # Cheap model for simple, repeated jobs
+    "router": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=1024),
+    "critic": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=4000),
+    "transition": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=1024),
+}
+
+OUTPUT_DIR = Path(os.getenv("SLIDE_EXPLAINER_OUTPUT_DIR", "outputs"))
+DPI = int(os.getenv("SLIDE_EXPLAINER_DPI", "150"))
+IMAGE_MAX_EDGE = 1568  # px; images are downscaled only when sent to the LLM
+MAX_CONCURRENCY = 8  # parallel LLM calls (week 2+)
+STRUCTURED_RETRIES = 2  # re-asks when the JSON answer fails validation
