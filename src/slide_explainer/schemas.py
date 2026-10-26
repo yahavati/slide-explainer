@@ -1,4 +1,8 @@
+from typing import Literal
+
 from pydantic import BaseModel
+
+SlideRole = Literal["intro", "definition", "example", "deep_dive", "recap", "other"]
 
 
 class Slide(BaseModel):
@@ -9,6 +13,28 @@ class Slide(BaseModel):
     step_image_paths: list[str] = []  # images an explainer should see, in order
     is_walkthrough: bool = False  # a figure evolves across the pages (worked example)
     last_page_missing_text: bool = False  # earlier pages had text the last page lacks
+
+
+class Section(BaseModel):
+    title: str  # e.g. "Heuristics"
+    first_slide: int
+    last_slide: int
+    summary: str  # 1-2 sentences: what this section teaches
+
+
+class Concept(BaseModel):
+    name: str  # e.g. "admissible heuristic"
+    defined_on_slide: int  # where it is first explained
+
+
+class DeckMap(BaseModel):
+    deck_title: str
+    main_topic: str
+    audience_level: Literal["intro", "intermediate", "advanced"]
+    sections: list[Section]
+    key_concepts: list[Concept]
+    slide_roles: dict[int, SlideRole]  # slide number -> its role in the deck
+    depends_on: dict[int, list[int]]  # slide number -> earlier slides it relies on
 
 
 class SlideExplanation(BaseModel):
