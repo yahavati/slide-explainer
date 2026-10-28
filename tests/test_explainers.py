@@ -1,0 +1,86 @@
+import json
+import logging
+from pathlib import Path
+
+from slide_explainer.agents.explainers import (
+    build_content,
+    deck_context,
+    explain_all,
+    explain_slide,
+)
+from slide_explainer.llm.client import LLMClient, LLMResponse
+from slide_explainer.llm.cost import CostTracker, Usage
+from slide_explainer.schemas import Slide
+from tests.test_mapper import make_map
+
+ANSWER = json.dumps(
+    {
+        "slide_index": 99,  # deliberately wrong: explain_slide must overwrite it
+        "title": "T",
+        "explanation": "E",
+        "key_points": ["k"],
+        "terms": {},
+    }
+)
+
+SLIDES = [
+    Slide(index=1, image_path="p1.png", raw_text="Intro text"),
+    Slide(index=2, image_path="p2.png", raw_text="Definition text"),
+    Slide(index=3, image_path="b.png", raw_text="Run", step_image_paths=["a.png", "b.png"]),
+]
+BY_INDEX = {s.index: s for s in SLIDES}
+DECK_MAP = make_map(
+    [(1, 2), (3, 3)],
+    roles={1: "intro", 2: "definition", 3: "example"},
+    depends_on={3: [1]},
+)
+
+
+class SameAnswerProvider:
+    """Thread-safe fake: always returns ANSWER, or fails for one chosen slide."""
+
+    def __init__(self, fail_on_slide: int | None = None) -> None:
+        self.fail_on_slide = fail_on_slide
+
+    def generate(self, cfg, system, content) -> LLMResponse:
+        if f"--- Slide {self.fail_on_slide} to explain" in "\n".join(map(str, content)):
+            raise RuntimeError("simulated API failure")
+        return LLMResponse(ANSWER, "claude-opus-5-5", Usage(100, 50))
+
+
+def test_deck_context_marks_current_section_and_role():
+    context = deck_context(SLIDES[2], DECK_MAP, 3)
+    assert "> 3-3 S3" in context  # current section
+    assert "  1-2 S1" in context  # other section, no marker
+    assert "slide 3 of 3, role: example" in context
+
+
+def test_build_content_order():
+    content = build_content(SLIDES[2], DECK_MAP, BY_INDEX)
+    assert content == [
+        deck_context(SLIDES[2], DECK_MAP, 3),
+        "--- Earlier slide 1 (context only) ---\nIntro text",
+        "--- Slide 3 to explain (2 image(s)) ---\nRun",
+        Path("a.png"),  # every step image, full size
+        Path("b.png"),
+    ]
+
+
+def test_explain_slide_sets_the_real_slide_index():
+    client = LLMClient(CostTracker(), SameAnswerProvider())
+    assert explain_slide(client, SLIDES[1], DECK_MAP, BY_INDEX).slide_index == 2
+
+
+def test_explain_all_explains_every_slide():
+    tracker = CostTracker()
+    explanations = explain_all(LLMClient(tracker, SameAnswerProvider()), SLIDES, DECK_MAP)
+    assert sorted(explanations) == [1, 2, 3]
+    assert len(tracker.records) == 3  # one call per slide, all recorded
+
+
+def test_one_failing_slide_does_not_stop_the_others(caplog):
+    client = LLMClient(CostTracker(), SameAnswerProvider(fail_on_slide=2))
+    with caplog.at_level(logging.ERROR):
+        explanations = explain_all(client, SLIDES, DECK_MAP)
+    assert sorted(explanations) == [1, 3]
+    assert "slide 2 failed" in caplog.text
