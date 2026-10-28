@@ -1,7 +1,7 @@
 import logging
 from pathlib import Path
 
-from slide_explainer.agents.mapper import build_content, map_deck, repair
+from slide_explainer.agents.mapper import build_content, load_or_map, map_deck, repair
 from slide_explainer.llm.client import LLMClient, SmallImage
 from slide_explainer.llm.cost import CostTracker
 from slide_explainer.schemas import Concept, DeckMap, Section, Slide
@@ -90,3 +90,25 @@ def test_repair_drops_concepts_on_missing_slides():
     concepts = [Concept(name="ok", defined_on_slide=3), Concept(name="bad", defined_on_slide=99)]
     repaired = repair(make_map([(1, 14)], concepts=concepts), 14)
     assert [c.name for c in repaired.key_concepts] == ["ok"]
+
+
+def test_load_or_map_reuses_saved_map_without_calling_the_model(tmp_path):
+    path = tmp_path / "deck_map.json"
+    path.write_text(DECK_MAP_JSON, encoding="utf-8")
+    tracker = CostTracker()
+    client = LLMClient(tracker, FakeProvider())  # no answers: any model call would crash
+
+    deck_map = load_or_map(client, SLIDES, path)
+
+    assert deck_map.deck_title == "Practice 2: Informed Search"
+    assert tracker.records == []  # free: nothing was sent to the model
+
+
+def test_load_or_map_builds_and_saves_a_new_map(tmp_path):
+    path = tmp_path / "deck_map.json"
+    tracker = CostTracker()
+
+    load_or_map(LLMClient(tracker, FakeProvider(DECK_MAP_JSON)), SLIDES, path)
+
+    assert len(tracker.records) == 1
+    assert path.is_file()  # saved for the next run

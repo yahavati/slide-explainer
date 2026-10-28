@@ -1,11 +1,18 @@
 """General Explainer: explains one slide using the deck map; all slides run in parallel."""
 
+import argparse
+import json
 import logging
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from slide_explainer.config import MAX_CONCURRENCY
+from slide_explainer.agents.mapper import load_or_map
+from slide_explainer.config import MAX_CONCURRENCY, OUTPUT_DIR
+from slide_explainer.export import explanations_markdown
+from slide_explainer.ingest.pdf_extractor import extract_pdf
 from slide_explainer.llm.client import Content, LLMClient
+from slide_explainer.llm.cost import CostTracker
 from slide_explainer.schemas import DeckMap, Slide, SlideExplanation
 
 log = logging.getLogger(__name__)
@@ -67,3 +74,37 @@ def explain_all(
     with ThreadPoolExecutor(max_workers=MAX_CONCURRENCY) as pool:
         results = list(pool.map(run, slides))
     return {index: e for index, e in results if e is not None}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="General Explainer: explain every slide of a PDF")
+    parser.add_argument("pdf", help="path to the PDF deck")
+    parser.add_argument("--out", help="output folder (default: outputs/<pdf name>)")
+    args = parser.parse_args()
+    out_dir = Path(args.out) if args.out else OUTPUT_DIR / Path(args.pdf).stem
+
+    slides = extract_pdf(args.pdf, out_dir)
+    tracker = CostTracker()
+    client = LLMClient(tracker)
+    deck_map = load_or_map(client, slides, out_dir / "deck_map.json")
+
+    start = time.perf_counter()
+    explanations = explain_all(client, slides, deck_map)
+    seconds = time.perf_counter() - start
+
+    ordered = [explanations[i] for i in sorted(explanations)]  # threads finish in any order
+    data = [e.model_dump() for e in ordered]
+    (out_dir / "explanations.json").write_text(
+        json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    (out_dir / "explanations.md").write_text(explanations_markdown(ordered), encoding="utf-8")
+    tracker.save(out_dir / "explain_cost.json")
+
+    failed = sorted({s.index for s in slides} - set(explanations))
+    status = f", failed: {failed}" if failed else ""
+    print(f"{len(explanations)}/{len(slides)} slides explained{status}")
+    print(f"cost ${tracker.total_usd:.3f} | {seconds:.0f}s | -> {out_dir / 'explanations.md'}")
+
+
+if __name__ == "__main__":
+    main()

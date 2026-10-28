@@ -29,6 +29,17 @@ def map_deck(client: LLMClient, slides: list[Slide]) -> DeckMap:
     return repair(deck_map, len(slides))
 
 
+def load_or_map(client: LLMClient, slides: list[Slide], path: Path) -> DeckMap:
+    """Reuse a saved map (free) if there is one; otherwise run the mapper and save its map."""
+    if path.exists():
+        print(f"Using existing map: {path}")
+        saved = DeckMap.model_validate_json(path.read_text(encoding="utf-8"))
+        return repair(saved, len(slides))
+    deck_map = map_deck(client, slides)
+    path.write_text(deck_map.model_dump_json(indent=2), encoding="utf-8")
+    return deck_map
+
+
 def repair(deck_map: DeckMap, n_slides: int) -> DeckMap:
     """Fix mistakes that code can fix safely, and log each fix."""
     for i in range(1, n_slides + 1):

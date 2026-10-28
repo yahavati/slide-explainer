@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 from slide_explainer.config import OUTPUT_DIR
+from slide_explainer.export import explanation_lines
 from slide_explainer.ingest.pdf_extractor import extract_pdf, save_slides
 from slide_explainer.llm.client import Content, LLMClient
 from slide_explainer.llm.cost import CostTracker
@@ -49,9 +50,7 @@ def run_baseline(
 def to_markdown(result: BaselineResult) -> str:
     lines = ["# Baseline explanations", ""]
     for e in result.explanations:
-        lines += [f"## Slide {e.slide_index}: {e.title}", "", e.explanation, ""]
-        lines += [f"- {p}" for p in e.key_points] + [""]
-        lines += [f"**{term}**: {meaning}  " for term, meaning in e.terms.items()] + [""]
+        lines += explanation_lines(e)
     lines += ["# Summary", "", result.summary, "", "# Quiz", ""]
     for i, q in enumerate(result.quiz, start=1):
         lines.append(f"{i}. {q.question}")
