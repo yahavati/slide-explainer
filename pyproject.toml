@@ -18,6 +18,7 @@ slide-baseline = "slide_explainer.baseline:main"
 slide-extract = "slide_explainer.ingest.pdf_extractor:main"
 slide-map = "slide_explainer.agents.mapper:main"
 slide-explain = "slide_explainer.agents.explainers:main"
+slide-summarize = "slide_explainer.agents.summarizer:main"
 
 [dependency-groups]
 dev = [
