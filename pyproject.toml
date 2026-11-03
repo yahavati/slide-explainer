@@ -6,12 +6,13 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "anthropic>=1.0",
+    "langgraph>=1.2.19",
     "pillow>=10.0",
     "pydantic>=2.7",
     "pymupdf>=1.24",
     "python-dotenv>=1.0",
 ]
-# Added in later weeks: langgraph (week 2), chromadb (week 5), streamlit (week 6).
+# Added in later weeks: chromadb (week 5), streamlit (week 6).
 
 [project.scripts]
 slide-baseline = "slide_explainer.baseline:main"
@@ -19,6 +20,7 @@ slide-extract = "slide_explainer.ingest.pdf_extractor:main"
 slide-map = "slide_explainer.agents.mapper:main"
 slide-explain = "slide_explainer.agents.explainers:main"
 slide-summarize = "slide_explainer.agents.summarizer:main"
+slide-run = "slide_explainer.graph:main"
 
 [dependency-groups]
 dev = [

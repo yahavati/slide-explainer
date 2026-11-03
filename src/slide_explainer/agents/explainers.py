@@ -76,6 +76,18 @@ def explain_all(
     return {index: e for index, e in results if e is not None}
 
 
+def save_explanations(explanations: dict[int, SlideExplanation], out_dir: Path) -> Path:
+    """Write explanations.json and explanations.md in slide order; return the .md path."""
+    ordered = [explanations[i] for i in sorted(explanations)]  # threads finish in any order
+    data = [e.model_dump() for e in ordered]
+    (out_dir / "explanations.json").write_text(
+        json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    md_path = out_dir / "explanations.md"
+    md_path.write_text(explanations_markdown(ordered), encoding="utf-8")
+    return md_path
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="General Explainer: explain every slide of a PDF")
     parser.add_argument("pdf", help="path to the PDF deck")
@@ -92,18 +104,13 @@ def main() -> None:
     explanations = explain_all(client, slides, deck_map)
     seconds = time.perf_counter() - start
 
-    ordered = [explanations[i] for i in sorted(explanations)]  # threads finish in any order
-    data = [e.model_dump() for e in ordered]
-    (out_dir / "explanations.json").write_text(
-        json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
-    (out_dir / "explanations.md").write_text(explanations_markdown(ordered), encoding="utf-8")
+    md_path = save_explanations(explanations, out_dir)
     tracker.save(out_dir / "explain_cost.json")
 
     failed = sorted({s.index for s in slides} - set(explanations))
     status = f", failed: {failed}" if failed else ""
     print(f"{len(explanations)}/{len(slides)} slides explained{status}")
-    print(f"cost ${tracker.total_usd:.3f} | {seconds:.0f}s | -> {out_dir / 'explanations.md'}")
+    print(f"cost ${tracker.total_usd:.3f} | {seconds:.0f}s | -> {md_path}")
 
 
 if __name__ == "__main__":

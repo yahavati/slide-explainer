@@ -7,6 +7,7 @@ from slide_explainer.agents.explainers import (
     deck_context,
     explain_all,
     explain_slide,
+    save_explanations,
 )
 from slide_explainer.llm.client import LLMClient, LLMResponse
 from slide_explainer.llm.cost import CostTracker, Usage
@@ -84,3 +85,15 @@ def test_one_failing_slide_does_not_stop_the_others(caplog):
         explanations = explain_all(client, SLIDES, DECK_MAP)
     assert sorted(explanations) == [1, 3]
     assert "slide 2 failed" in caplog.text
+
+
+def test_save_explanations_writes_both_files_in_slide_order(tmp_path):
+    explanations = explain_all(LLMClient(CostTracker(), SameAnswerProvider()), SLIDES, DECK_MAP)
+    shuffled = {i: explanations[i] for i in [3, 1, 2]}
+
+    md_path = save_explanations(shuffled, tmp_path)
+
+    data = json.loads((tmp_path / "explanations.json").read_text(encoding="utf-8"))
+    assert [x["slide_index"] for x in data] == [1, 2, 3]
+    assert md_path == tmp_path / "explanations.md"
+    assert md_path.read_text(encoding="utf-8").startswith("# Explanations")

@@ -58,3 +58,14 @@ class BaselineResult(BaseModel):
     explanations: list[SlideExplanation]
     summary: str
     quiz: list[QuizQuestion]
+
+
+class DeckState(BaseModel):
+    """The data passed between the pipeline's nodes. Each node fills its own fields."""
+
+    pdf_path: str  # input: the deck to process
+    slides: list[Slide] = []  # filled by: extract
+    deck_map: DeckMap | None = None  # filled by: map
+    explanations: dict[int, SlideExplanation] = {}  # filled by: explain (failed slides missing)
+    summary: str | None = None  # filled by: summarize
+    cost_usd: float = 0.0  # total so far, updated after each LLM node
