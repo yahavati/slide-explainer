@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from slide_explainer.schemas import BaselineResult, DeckMap, QuizQuestion
+from slide_explainer.schemas import BaselineResult, DeckMap, QuizQuestion, RouteDecision
 
 BASELINE_JSON = """
 {
@@ -64,3 +64,8 @@ def test_deck_map_rejects_unknown_audience_level():
     bad = DECK_MAP_JSON.replace('"intermediate"', '"beginner"')
     with pytest.raises(ValidationError, match="audience_level"):
         DeckMap.model_validate_json(bad)
+
+
+def test_route_decision_rejects_unknown_type():
+    with pytest.raises(ValidationError, match="slide_type"):
+        RouteDecision(slide_index=1, slide_type="chart", confidence=0.8)

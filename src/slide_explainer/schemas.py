@@ -2,6 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+SlideType = Literal["text", "diagram", "formula", "code", "table", "title"]
 SlideRole = Literal["intro", "definition", "example", "deep_dive", "recap", "other"]
 
 
@@ -35,6 +36,12 @@ class DeckMap(BaseModel):
     key_concepts: list[Concept]
     slide_roles: dict[int, SlideRole]  # slide number -> its role in the deck
     depends_on: dict[int, list[int]]  # slide number -> earlier slides it relies on
+
+
+class RouteDecision(BaseModel):
+    slide_index: int
+    slide_type: SlideType
+    confidence: float  # 0-1: how sure the router is
 
 
 class SlideExplanation(BaseModel):

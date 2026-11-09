@@ -38,5 +38,6 @@ OUTPUT_DIR = Path(os.getenv("SLIDE_EXPLAINER_OUTPUT_DIR", "outputs"))
 DPI = int(os.getenv("SLIDE_EXPLAINER_DPI", "150"))
 IMAGE_MAX_EDGE = 1568  # px; images are downscaled only when sent to the LLM
 MAPPER_IMAGE_MAX_EDGE = 768  # px; the mapper needs an overview, not details
+ROUTER_IMAGE_MAX_EDGE = 768  # px; enough to tell a diagram from a formula
 MAX_CONCURRENCY = 8  # parallel LLM calls (week 2+)
 STRUCTURED_RETRIES = 2  # re-asks when the JSON answer fails validation
