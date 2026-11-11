@@ -30,8 +30,14 @@ def route_slide(client: LLMClient, slide: Slide) -> RouteDecision:
     return decision.model_copy(update={"slide_index": slide.index})
 
 
+def uses_walkthrough(slide: Slide, route: RouteDecision) -> bool:
+    """Code decides: an evolving figure is a worked example only if the slide is a diagram.
+    (A code slide whose callouts appear one by one is also flagged by the extractor.)"""
+    return slide.is_walkthrough and route.slide_type == "diagram"
+
+
 def route_all(client: LLMClient, slides: list[Slide]) -> dict[int, RouteDecision]:
-    """Label every slide in parallel. Walkthrough slides are skipped: code routes them."""
+    """Label every slide in parallel, including slides flagged as walkthroughs."""
 
     def run(slide: Slide) -> RouteDecision:
         try:
@@ -40,9 +46,8 @@ def route_all(client: LLMClient, slides: list[Slide]) -> dict[int, RouteDecision
             log.error("router: slide %d failed (%s); using 'text'", slide.index, error)
             return RouteDecision(slide_index=slide.index, slide_type="text", confidence=0.0)
 
-    to_route = [s for s in slides if not s.is_walkthrough]
     with ThreadPoolExecutor(max_workers=MAX_CONCURRENCY) as pool:
-        return {d.slide_index: d for d in pool.map(run, to_route)}
+        return {d.slide_index: d for d in pool.map(run, slides)}
 
 
 def main() -> None:
@@ -61,9 +66,13 @@ def main() -> None:
     tracker.save(out_dir / "route_cost.json")
 
     for slide in slides:
-        d = routes.get(slide.index)
-        label = f"{d.slide_type:<8} {d.confidence:.2f}" if d else "walkthrough (by code)"
-        print(f"{slide.index:>2}  {label}")
+        d = routes[slide.index]
+        note = ""
+        if slide.is_walkthrough:
+            note = (
+                "  -> walkthrough" if uses_walkthrough(slide, d) else "  (flagged, not a diagram)"
+            )
+        print(f"{slide.index:>2}  {d.slide_type:<8} {d.confidence:.2f}{note}")
     counts = dict(sorted(Counter(d.slide_type for d in routes.values()).items()))
     print(f"{counts} | cost ${tracker.total_usd:.4f}")
 
