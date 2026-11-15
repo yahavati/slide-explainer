@@ -73,6 +73,7 @@ class DeckState(BaseModel):
     pdf_path: str  # input: the deck to process
     slides: list[Slide] = []  # filled by: extract
     deck_map: DeckMap | None = None  # filled by: map
+    routes: dict[int, RouteDecision] = {}  # filled by: route
     explanations: dict[int, SlideExplanation] = {}  # filled by: explain (failed slides missing)
     summary: str | None = None  # filled by: summarize
     cost_usd: float = 0.0  # total so far, updated after each LLM node

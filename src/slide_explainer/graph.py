@@ -1,4 +1,4 @@
-"""The pipeline as a LangGraph graph: extract -> map -> explain (parallel) -> summarize."""
+"""The pipeline as a LangGraph graph: extract -> map -> route -> explain (parallel) -> summarize."""
 
 import argparse
 import time
@@ -8,6 +8,7 @@ from langgraph.graph import END, START, StateGraph
 
 from slide_explainer.agents.explainers import explain_all, save_explanations
 from slide_explainer.agents.mapper import load_or_map
+from slide_explainer.agents.router import route_all, save_routes
 from slide_explainer.agents.summarizer import summarize
 from slide_explainer.config import OUTPUT_DIR
 from slide_explainer.ingest.pdf_extractor import extract_pdf, save_slides
@@ -26,8 +27,11 @@ def build_graph(client: LLMClient, out_dir: Path):
         deck_map = load_or_map(client, state.slides, out_dir / "deck_map.json")
         return {"deck_map": deck_map, "cost_usd": client.tracker.total_usd}
 
+    def route_node(state: DeckState) -> dict:
+        return {"routes": route_all(client, state.slides), "cost_usd": client.tracker.total_usd}
+
     def explain_node(state: DeckState) -> dict:
-        explanations = explain_all(client, state.slides, state.deck_map)
+        explanations = explain_all(client, state.slides, state.deck_map, state.routes)
         return {"explanations": explanations, "cost_usd": client.tracker.total_usd}
 
     def summarize_node(state: DeckState) -> dict:
@@ -37,11 +41,13 @@ def build_graph(client: LLMClient, out_dir: Path):
     graph = StateGraph(DeckState)
     graph.add_node("extract", extract_node)
     graph.add_node("map", map_node)
+    graph.add_node("route", route_node)
     graph.add_node("explain", explain_node)
     graph.add_node("summarize", summarize_node)
     graph.add_edge(START, "extract")
     graph.add_edge("extract", "map")
-    graph.add_edge("map", "explain")
+    graph.add_edge("map", "route")
+    graph.add_edge("route", "explain")
     graph.add_edge("explain", "summarize")
     graph.add_edge("summarize", END)
     return graph.compile()
@@ -53,7 +59,9 @@ def run_pipeline(pdf_path: str | Path, out_dir: Path, client: LLMClient) -> Deck
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Full pipeline: extract, map, explain, summarize")
+    parser = argparse.ArgumentParser(
+        description="Full pipeline: extract, map, route, explain, summarize"
+    )
     parser.add_argument("pdf", help="path to the PDF deck")
     parser.add_argument("--out", help="output folder (default: outputs/<pdf name>)")
     args = parser.parse_args()
@@ -65,6 +73,7 @@ def main() -> None:
     seconds = time.perf_counter() - start
 
     save_slides(state.slides, out_dir)
+    save_routes(state.routes, out_dir)
     md_path = save_explanations(state.explanations, out_dir)
     (out_dir / "summary.md").write_text(state.summary or "", encoding="utf-8")
     tracker.save(out_dir / "pipeline_cost.json")

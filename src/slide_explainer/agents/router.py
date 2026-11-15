@@ -50,6 +50,14 @@ def route_all(client: LLMClient, slides: list[Slide]) -> dict[int, RouteDecision
         return {d.slide_index: d for d in pool.map(run, slides)}
 
 
+def save_routes(routes: dict[int, RouteDecision], out_dir: Path) -> Path:
+    """Write routes.json in slide order; return its path."""
+    path = out_dir / "routes.json"
+    data = [routes[i].model_dump() for i in sorted(routes)]
+    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    return path
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Router: label every slide's type")
     parser.add_argument("pdf", help="path to the PDF deck")
@@ -61,8 +69,7 @@ def main() -> None:
     tracker = CostTracker()
     routes = route_all(LLMClient(tracker), slides)
 
-    data = [routes[i].model_dump() for i in sorted(routes)]
-    (out_dir / "routes.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
+    save_routes(routes, out_dir)
     tracker.save(out_dir / "route_cost.json")
 
     for slide in slides:

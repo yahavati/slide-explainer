@@ -24,7 +24,12 @@ AGENT_MODELS: dict[str, ModelConfig] = {
     ),
     # Later weeks: strong model where understanding the slide matters
     "mapper": ModelConfig(STRONG_MODEL, effort="high"),
-    "explainer": ModelConfig(STRONG_MODEL),
+    "explainer": ModelConfig(STRONG_MODEL),  # general (slide-explain, no router)
+    "explainer_title": ModelConfig(STRONG_MODEL, effort="low", max_tokens=4000),
+    "explainer_text": ModelConfig(STRONG_MODEL),
+    "explainer_diagram": ModelConfig(STRONG_MODEL),
+    "explainer_formula_code": ModelConfig(STRONG_MODEL),
+    "explainer_walkthrough": ModelConfig(STRONG_MODEL),
     "summarizer": ModelConfig(STRONG_MODEL),
     "quiz": ModelConfig(STRONG_MODEL),
     "qa": ModelConfig(STRONG_MODEL),

@@ -1,4 +1,7 @@
-"""General Explainer: explains one slide using the deck map; all slides run in parallel."""
+"""Explainers: explain each slide using the deck map; all slides run in parallel.
+
+With router labels, each slide gets a specialized explainer (base prompt + a focus section for
+its type); without them, every slide gets the general explainer."""
 
 import argparse
 import json
@@ -8,15 +11,27 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from slide_explainer.agents.mapper import load_or_map
+from slide_explainer.agents.router import uses_walkthrough
 from slide_explainer.config import MAX_CONCURRENCY, OUTPUT_DIR
 from slide_explainer.export import explanations_markdown
 from slide_explainer.ingest.pdf_extractor import extract_pdf
 from slide_explainer.llm.client import Content, LLMClient
 from slide_explainer.llm.cost import CostTracker
-from slide_explainer.schemas import DeckMap, Slide, SlideExplanation
+from slide_explainer.schemas import DeckMap, RouteDecision, Slide, SlideExplanation, SlideType
 
 log = logging.getLogger(__name__)
-PROMPT = (Path(__file__).parent.parent / "prompts" / "explainer.md").read_text(encoding="utf-8")
+PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
+PROMPT = (PROMPTS_DIR / "explainer.md").read_text(encoding="utf-8")
+KINDS = ("title", "text", "diagram", "formula_code", "walkthrough")
+FOCUS = {k: (PROMPTS_DIR / f"explainer_{k}.md").read_text(encoding="utf-8") for k in KINDS}
+KIND_BY_TYPE: dict[SlideType, str] = {
+    "title": "title",
+    "text": "text",
+    "table": "text",
+    "diagram": "diagram",
+    "formula": "formula_code",
+    "code": "formula_code",
+}
 
 
 def deck_context(slide: Slide, deck_map: DeckMap, n_slides: int) -> str:
@@ -49,24 +64,47 @@ def build_content(slide: Slide, deck_map: DeckMap, slides_by_index: dict[int, Sl
     return content
 
 
+def explainer_kind(slide: Slide, route: RouteDecision | None) -> str | None:
+    """Which specialized explainer gets the slide; None means the general one (no route)."""
+    if route is None:
+        return None
+    if uses_walkthrough(slide, route):
+        return "walkthrough"
+    return KIND_BY_TYPE[route.slide_type]
+
+
 def explain_slide(
-    client: LLMClient, slide: Slide, deck_map: DeckMap, slides_by_index: dict[int, Slide]
+    client: LLMClient,
+    slide: Slide,
+    deck_map: DeckMap,
+    slides_by_index: dict[int, Slide],
+    route: RouteDecision | None = None,
 ) -> SlideExplanation:
+    kind = explainer_kind(slide, route)
+    if kind is None:
+        agent, system = "explainer", PROMPT
+    else:
+        agent, system = f"explainer_{kind}", f"{PROMPT}\n\n{FOCUS[kind]}"
     content = build_content(slide, deck_map, slides_by_index)
-    explanation = client.structured("explainer", PROMPT, content, SlideExplanation)
+    explanation = client.structured(agent, system, content, SlideExplanation)
     # We know which slide we asked about; don't trust the model's number.
     return explanation.model_copy(update={"slide_index": slide.index})
 
 
 def explain_all(
-    client: LLMClient, slides: list[Slide], deck_map: DeckMap
+    client: LLMClient,
+    slides: list[Slide],
+    deck_map: DeckMap,
+    routes: dict[int, RouteDecision] | None = None,
 ) -> dict[int, SlideExplanation]:
     """Explain every slide in parallel. Failed slides are logged and left out of the result."""
     slides_by_index = {s.index: s for s in slides}
+    routes = routes or {}
 
     def run(slide: Slide) -> tuple[int, SlideExplanation | None]:
         try:
-            return slide.index, explain_slide(client, slide, deck_map, slides_by_index)
+            route = routes.get(slide.index)
+            return slide.index, explain_slide(client, slide, deck_map, slides_by_index, route)
         except Exception as error:  # one bad slide must not lose the other paid explanations
             log.error("explainer: slide %d failed: %s", slide.index, error)
             return slide.index, None

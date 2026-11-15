@@ -7,11 +7,13 @@ from slide_explainer.agents.explainers import (
     deck_context,
     explain_all,
     explain_slide,
+    explainer_kind,
     save_explanations,
 )
 from slide_explainer.llm.client import LLMClient, LLMResponse
 from slide_explainer.llm.cost import CostTracker, Usage
-from slide_explainer.schemas import Slide
+from slide_explainer.schemas import RouteDecision, Slide
+from tests.test_llm_client import FakeProvider
 from tests.test_mapper import make_map
 
 ANSWER = json.dumps(
@@ -97,3 +99,38 @@ def test_save_explanations_writes_both_files_in_slide_order(tmp_path):
     assert [x["slide_index"] for x in data] == [1, 2, 3]
     assert md_path == tmp_path / "explanations.md"
     assert md_path.read_text(encoding="utf-8").startswith("# Explanations")
+
+
+def route(slide_type: str, index: int = 1) -> RouteDecision:
+    return RouteDecision(slide_index=index, slide_type=slide_type, confidence=0.9)
+
+
+def test_explainer_kind_follows_the_router_label():
+    plain = SLIDES[0]
+    flagged = SLIDES[2].model_copy(update={"is_walkthrough": True})
+    assert explainer_kind(plain, None) is None  # no label: the general explainer
+    assert explainer_kind(plain, route("table")) == "text"
+    assert explainer_kind(plain, route("code")) == "formula_code"
+    assert explainer_kind(flagged, route("diagram")) == "walkthrough"
+    assert explainer_kind(flagged, route("code")) == "formula_code"  # like slide 15
+
+
+def test_title_slide_uses_title_settings_and_both_prompt_parts():
+    provider = FakeProvider(ANSWER)
+
+    explain_slide(LLMClient(CostTracker(), provider), SLIDES[0], DECK_MAP, BY_INDEX, route("title"))
+
+    cfg, system, _ = provider.calls[0]
+    assert cfg.effort == "low"  # explainer_title in config.AGENT_MODELS
+    assert "teaching assistant" in system  # the base prompt
+    assert "title, outline or divider slide" in system  # the title focus
+
+
+def test_explain_all_records_each_call_under_its_explainer():
+    tracker = CostTracker()
+    routes = {1: route("title", 1), 2: route("formula", 2)}  # slide 3 has no label
+
+    explain_all(LLMClient(tracker, SameAnswerProvider()), SLIDES, DECK_MAP, routes)
+
+    agents = sorted(r.agent for r in tracker.records)
+    assert agents == ["explainer", "explainer_formula_code", "explainer_title"]
