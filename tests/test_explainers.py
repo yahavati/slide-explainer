@@ -12,7 +12,7 @@ from slide_explainer.agents.explainers import (
 )
 from slide_explainer.llm.client import LLMClient, LLMResponse
 from slide_explainer.llm.cost import CostTracker, Usage
-from slide_explainer.schemas import RouteDecision, Slide
+from slide_explainer.schemas import Review, RouteDecision, Slide
 from tests.test_llm_client import FakeProvider
 from tests.test_mapper import make_map
 
@@ -134,3 +134,19 @@ def test_explain_all_records_each_call_under_its_explainer():
 
     agents = sorted(r.agent for r in tracker.records)
     assert agents == ["explainer", "explainer_formula_code", "explainer_title"]
+
+
+def test_feedback_adds_a_rewrite_request_after_the_normal_input():
+    provider = FakeProvider(ANSWER)
+    previous = explain_all(LLMClient(CostTracker(), SameAnswerProvider()), SLIDES, DECK_MAP)[3]
+    review = Review(slide_index=3, approved=False, issues=["says 5 steps; slide shows 4"])
+
+    explain_slide(
+        LLMClient(CostTracker(), provider), SLIDES[2], DECK_MAP, BY_INDEX, None, (previous, review)
+    )
+
+    _, _, content = provider.calls[0]
+    assert content[:-1] == build_content(SLIDES[2], DECK_MAP, BY_INDEX)  # normal input first
+    assert content[-1].startswith("--- A fact-checker rejected your previous explanation ---")
+    assert "## Slide 3: T" in content[-1]  # the previous explanation
+    assert "- says 5 steps; slide shows 4" in content[-1]

@@ -13,11 +13,18 @@ from pathlib import Path
 from slide_explainer.agents.mapper import load_or_map
 from slide_explainer.agents.router import uses_walkthrough
 from slide_explainer.config import MAX_CONCURRENCY, OUTPUT_DIR
-from slide_explainer.export import explanations_markdown
+from slide_explainer.export import explanation_lines, explanations_markdown
 from slide_explainer.ingest.pdf_extractor import extract_pdf
 from slide_explainer.llm.client import Content, LLMClient
 from slide_explainer.llm.cost import CostTracker
-from slide_explainer.schemas import DeckMap, RouteDecision, Slide, SlideExplanation, SlideType
+from slide_explainer.schemas import (
+    DeckMap,
+    Review,
+    RouteDecision,
+    Slide,
+    SlideExplanation,
+    SlideType,
+)
 
 log = logging.getLogger(__name__)
 PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
@@ -73,12 +80,24 @@ def explainer_kind(slide: Slide, route: RouteDecision | None) -> str | None:
     return KIND_BY_TYPE[route.slide_type]
 
 
+def revision_request(previous: SlideExplanation, review: Review) -> str:
+    """Shown after the normal input when a fact-checker rejected the previous explanation."""
+    issues = "\n".join(f"- {issue}" for issue in review.issues)
+    return (
+        "--- A fact-checker rejected your previous explanation ---\n"
+        + "\n".join(explanation_lines(previous))
+        + f"\nIssues to fix:\n{issues}\n"
+        "Return a corrected explanation: fix these issues and keep everything else that was right."
+    )
+
+
 def explain_slide(
     client: LLMClient,
     slide: Slide,
     deck_map: DeckMap,
     slides_by_index: dict[int, Slide],
     route: RouteDecision | None = None,
+    feedback: tuple[SlideExplanation, Review] | None = None,
 ) -> SlideExplanation:
     kind = explainer_kind(slide, route)
     if kind is None:
@@ -86,6 +105,8 @@ def explain_slide(
     else:
         agent, system = f"explainer_{kind}", f"{PROMPT}\n\n{FOCUS[kind]}"
     content = build_content(slide, deck_map, slides_by_index)
+    if feedback is not None:
+        content.append(revision_request(*feedback))
     explanation = client.structured(agent, system, content, SlideExplanation)
     # We know which slide we asked about; don't trust the model's number.
     return explanation.model_copy(update={"slide_index": slide.index})
@@ -96,21 +117,25 @@ def explain_all(
     slides: list[Slide],
     deck_map: DeckMap,
     routes: dict[int, RouteDecision] | None = None,
+    feedback: dict[int, tuple[SlideExplanation, Review]] | None = None,
 ) -> dict[int, SlideExplanation]:
-    """Explain every slide in parallel. Failed slides are logged and left out of the result."""
+    """Explain every slide in parallel. Failed slides are logged and left out of the result.
+    With feedback, only those slides are rewritten."""
     slides_by_index = {s.index: s for s in slides}
     routes = routes or {}
+    to_explain = [s for s in slides if s.index in feedback] if feedback else slides
+    feedback = feedback or {}
 
     def run(slide: Slide) -> tuple[int, SlideExplanation | None]:
         try:
-            route = routes.get(slide.index)
-            return slide.index, explain_slide(client, slide, deck_map, slides_by_index, route)
+            route, fix = routes.get(slide.index), feedback.get(slide.index)
+            return slide.index, explain_slide(client, slide, deck_map, slides_by_index, route, fix)
         except Exception as error:  # one bad slide must not lose the other paid explanations
             log.error("explainer: slide %d failed: %s", slide.index, error)
             return slide.index, None
 
     with ThreadPoolExecutor(max_workers=MAX_CONCURRENCY) as pool:
-        results = list(pool.map(run, slides))
+        results = list(pool.map(run, to_explain))
     return {index: e for index, e in results if e is not None}
 
 

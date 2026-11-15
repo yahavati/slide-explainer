@@ -81,5 +81,7 @@ class DeckState(BaseModel):
     deck_map: DeckMap | None = None  # filled by: map
     routes: dict[int, RouteDecision] = {}  # filled by: route
     explanations: dict[int, SlideExplanation] = {}  # filled by: explain (failed slides missing)
+    reviews: dict[int, Review] = {}  # filled by: critic (only for the current explanation)
+    retries: dict[int, int] = {}  # slide -> rewrites after a rejection (filled by: revise)
     summary: str | None = None  # filled by: summarize
     cost_usd: float = 0.0  # total so far, updated after each LLM node

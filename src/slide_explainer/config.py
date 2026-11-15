@@ -46,3 +46,4 @@ MAPPER_IMAGE_MAX_EDGE = 768  # px; the mapper needs an overview, not details
 ROUTER_IMAGE_MAX_EDGE = 768  # px; enough to tell a diagram from a formula
 MAX_CONCURRENCY = 8  # parallel LLM calls (week 2+)
 STRUCTURED_RETRIES = 2  # re-asks when the JSON answer fails validation
+MAX_CRITIC_RETRIES = 2  # rewrites per slide after a rejection (CLAUDE.md)
