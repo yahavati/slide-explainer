@@ -21,6 +21,7 @@ slide-map = "slide_explainer.agents.mapper:main"
 slide-explain = "slide_explainer.agents.explainers:main"
 slide-summarize = "slide_explainer.agents.summarizer:main"
 slide-route = "slide_explainer.agents.router:main"
+slide-critic = "slide_explainer.agents.critic:main"
 slide-run = "slide_explainer.graph:main"
 
 [dependency-groups]

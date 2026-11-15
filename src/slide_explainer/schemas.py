@@ -52,6 +52,12 @@ class SlideExplanation(BaseModel):
     terms: dict[str, str]  # term -> short definition
 
 
+class Review(BaseModel):
+    slide_index: int
+    approved: bool  # false = at least one invented or wrong claim
+    issues: list[str]  # one line per problem; empty when approved
+
+
 class QuizQuestion(BaseModel):
     question: str
     options: list[str]
