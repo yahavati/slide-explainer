@@ -3,6 +3,7 @@ import logging
 import re
 
 from slide_explainer.agents import critic, explainers, mapper, router, summarizer
+from slide_explainer.agents.critic import save_review_history
 from slide_explainer.graph import run_pipeline
 from slide_explainer.llm.client import LLMClient, LLMResponse
 from slide_explainer.llm.cost import CostTracker, Usage
@@ -124,3 +125,17 @@ def test_always_rejected_slide_stops_after_two_retries(tmp_path):
     assert state.retries == {2: 2}
     assert not state.reviews[2].approved  # kept, but marked
     assert state.summary == SUMMARY  # the pipeline still finishes
+
+
+def test_review_history_keeps_the_rejection_that_caused_a_retry(tmp_path):
+    pdf = tmp_path / "deck.pdf"
+    make_pdf(pdf)
+    provider = PipelineProvider(reject={2: 1})
+
+    state = run_pipeline(pdf, tmp_path / "out", LLMClient(CostTracker(), provider))
+    save_review_history(state.review_history, tmp_path)
+
+    history = json.loads((tmp_path / "reviews_history.json").read_text(encoding="utf-8"))
+    slide_2 = [(h["attempt"], h["approved"], h["issues"]) for h in history if h["slide_index"] == 2]
+    assert slide_2 == [(0, False, ["invented claim"]), (1, True, [])]
+    assert len(history) == 4  # 3 first reviews + 1 re-check

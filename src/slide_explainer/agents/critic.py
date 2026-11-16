@@ -73,6 +73,20 @@ def save_reviews(reviews: dict[int, Review], out_dir: Path) -> Path:
     return path
 
 
+def save_review_history(history: list[Review], out_dir: Path) -> Path:
+    """Write reviews_history.json: per slide, every review in order (attempt 0 = first draft)."""
+    path = out_dir / "reviews_history.json"
+    attempts: dict[int, int] = {}
+    data = []
+    for review in history:
+        attempt = attempts.get(review.slide_index, 0)
+        attempts[review.slide_index] = attempt + 1
+        data.append({"attempt": attempt, **review.model_dump()})
+    data.sort(key=lambda x: (x["slide_index"], x["attempt"]))
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return path
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Critic: check explanations against the slides")
     parser.add_argument("pdf", help="the PDF you already ran slide-run on")

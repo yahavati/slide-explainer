@@ -7,7 +7,7 @@ from pathlib import Path
 
 from langgraph.graph import END, START, StateGraph
 
-from slide_explainer.agents.critic import review_all, save_reviews
+from slide_explainer.agents.critic import review_all, save_review_history, save_reviews
 from slide_explainer.agents.explainers import explain_all, save_explanations
 from slide_explainer.agents.mapper import load_or_map
 from slide_explainer.agents.router import route_all, save_routes
@@ -54,7 +54,11 @@ def build_graph(client: LLMClient, out_dir: Path):
         # A review always belongs to the current explanation: check the ones without a review.
         unchecked = {i: e for i, e in state.explanations.items() if i not in state.reviews}
         new = review_all(client, state.slides, state.deck_map, unchecked)
-        return {"reviews": {**state.reviews, **new}, "cost_usd": client.tracker.total_usd}
+        return {
+            "reviews": {**state.reviews, **new},
+            "review_history": state.review_history + [new[i] for i in sorted(new)],
+            "cost_usd": client.tracker.total_usd,
+        }
 
     def revise_node(state: DeckState) -> dict:
         retry = slides_to_retry(state)
@@ -113,6 +117,7 @@ def main() -> None:
     save_slides(state.slides, out_dir)
     save_routes(state.routes, out_dir)
     save_reviews(state.reviews, out_dir)
+    save_review_history(state.review_history, out_dir)
     md_path = save_explanations(state.explanations, out_dir)
     (out_dir / "summary.md").write_text(state.summary or "", encoding="utf-8")
     tracker.save(out_dir / "pipeline_cost.json")
