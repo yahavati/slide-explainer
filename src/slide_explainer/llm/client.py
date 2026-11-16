@@ -66,6 +66,8 @@ class AnthropicProvider:
         extra = {}
         if cfg.model in self.FALLBACK_MODELS:
             extra = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
+        if cfg.thinking:
+            extra["thinking"] = {"type": "adaptive"}  # thinking blocks are dropped below
         blocks = [_to_block(part) for part in content]
         # Streaming avoids HTTP timeouts on long answers; we only need the final message.
         with self._client.beta.messages.stream(

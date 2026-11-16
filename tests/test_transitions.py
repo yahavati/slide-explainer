@@ -124,15 +124,24 @@ def test_too_long_answer_is_retried_once_with_the_reason():
     assert "rejected: too long (60 words)" in provider.contents[1][-1]
 
 
-def test_still_broken_after_retry_is_kept_and_logged(caplog):
-    leak = "One sentence, bridging.\n\nBack to slide 2."
+def test_still_broken_after_retry_keeps_the_last_paragraph(caplog):
+    leak = "Too long draft.\n\nWait, that is too long. Corrected:\n\nBack to slide 2."
     client = LLMClient(CostTracker(), ScriptedProvider(leak, leak))
 
     with caplog.at_level(logging.WARNING):
         t = write_transition(client, RETURN_6, DECK, explained(*range(1, 8)))
 
-    assert t.text == leak  # kept: a flawed bridge beats a missing one
+    assert t.text == "Back to slide 2."  # drafts end with the corrected version
     assert "before slide 6 still more than one paragraph" in caplog.text
+
+
+def test_still_too_long_after_retry_is_kept_whole():
+    long = "word " * 60
+    client = LLMClient(CostTracker(), ScriptedProvider(long, long))
+
+    t = write_transition(client, RETURN_6, DECK, explained(*range(1, 8)))
+
+    assert t.text == long.strip()  # a long bridge beats a missing one
 
 
 def test_failed_transition_is_skipped_and_logged(caplog):

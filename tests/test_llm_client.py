@@ -1,11 +1,14 @@
 import base64
 import io
+from types import SimpleNamespace
 
 import pytest
 from PIL import Image
 from pydantic import BaseModel
 
+from slide_explainer.config import ModelConfig
 from slide_explainer.llm.client import (
+    AnthropicProvider,
     LLMClient,
     LLMInvalidJSON,
     LLMResponse,
@@ -112,3 +115,49 @@ def test_small_image_is_sent_at_its_own_size(tmp_path):
 
 def test_text_part_becomes_text_block():
     assert _to_block("hello") == {"type": "text", "text": "hello"}
+
+
+class FakeStream:
+    """Stands in for the SDK's stream: records the request, returns one canned message."""
+
+    def __init__(self, sent: dict, **kwargs) -> None:
+        sent.update(kwargs)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc) -> None:
+        return None
+
+    def get_final_message(self):
+        block = lambda kind, text: SimpleNamespace(type=kind, text=text)  # noqa: E731
+        usage = SimpleNamespace(
+            input_tokens=10,
+            output_tokens=5,
+            cache_creation_input_tokens=0,
+            cache_read_input_tokens=0,
+        )
+        return SimpleNamespace(
+            stop_reason="end_turn",
+            model="claude-haiku-5-5",
+            usage=usage,
+            content=[block("thinking", "my draft"), block("text", "final answer")],
+        )
+
+
+@pytest.mark.parametrize("thinking", [True, False])
+def test_provider_sends_thinking_only_when_on_and_returns_only_text(thinking):
+    provider = AnthropicProvider.__new__(AnthropicProvider)  # skip __init__: no API key needed
+    sent: dict = {}
+    stream = lambda **kwargs: FakeStream(sent, **kwargs)  # noqa: E731
+    provider._client = SimpleNamespace(
+        beta=SimpleNamespace(messages=SimpleNamespace(stream=stream))
+    )
+    cfg = ModelConfig("claude-haiku-5-5", effort="low", max_tokens=100, thinking=thinking)
+
+    resp = provider.generate(cfg, "system", ["hi"])
+
+    assert resp.text == "final answer"  # the thinking block is not part of the answer
+    assert ("thinking" in sent) == thinking
+    if thinking:
+        assert sent["thinking"] == {"type": "adaptive"}

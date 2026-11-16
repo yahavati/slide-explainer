@@ -136,7 +136,13 @@ def write_transition(
         ]
         text = client.complete("transition", PROMPT, content).strip()
         if issue := problem(t.kind, text):
-            log.warning("transitions: before slide %d still %s; kept", t.before_slide, issue)
+            # Drafts end with the corrected version, so the last paragraph is the best guess.
+            text = text.split("\n")[-1].strip() if "\n" in text else text
+            log.warning(
+                "transitions: before slide %d still %s; kept the last paragraph",
+                t.before_slide,
+                issue,
+            )
     return t.model_copy(update={"text": text})
 
 

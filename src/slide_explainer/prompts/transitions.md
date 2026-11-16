@@ -7,12 +7,13 @@ limit, and short notes (title + key points) on the slides around the transition.
 ## Length and purpose by kind
 - deck_intro (before slide 1): at most 60 words, 2-3 sentences. What the lecture is about, its
   main parts in order, and what the reader will understand by the end.
-- continue (between two slides of the same section): at most 30 words, ONE sentence that bridges
-  from the previous slide to the next: how the next one follows from, extends or contrasts with it.
+- continue (between two slides of the same section): at most 30 words, 1-2 short sentences that
+  bridge from the previous slide to the next: how the next one follows from, extends or contrasts
+  with it.
 - new_section (first slide of a new section): at most 80 words, 2-4 sentences. Close the section
   that ends (what we learned), open the new one, and say why it comes now.
 - return (the next slide relies on an earlier slide from a non-adjacent section): at most 30
-  words, ONE sentence that brings back the idea from that earlier slide and names it as "slide N".
+  words, 1-2 short sentences that bring back the idea from that earlier slide and name it as "slide N".
 - deck_outro (after the last slide): at most 60 words, 2-3 sentences. Wrap up the main ideas and
   point the reader to the summary and the practice quiz.
 

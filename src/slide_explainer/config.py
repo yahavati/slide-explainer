@@ -15,6 +15,7 @@ class ModelConfig:
     model: str
     effort: str = "medium"  # thinking depth: low | medium | high | xhigh | max
     max_tokens: int = 16000  # hard cap on output length (thinking counts toward it)
+    thinking: bool = False  # adaptive thinking: a hidden scratchpad before the answer
 
 
 AGENT_MODELS: dict[str, ModelConfig] = {
@@ -36,7 +37,8 @@ AGENT_MODELS: dict[str, ModelConfig] = {
     # Cheap model for simple, repeated jobs
     "router": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=1024),
     "critic": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=4000),
-    "transition": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=1024),
+    # thinking: without a scratchpad, Haiku drafted and word-counted inside the transition text
+    "transition": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=4000, thinking=True),
 }
 
 OUTPUT_DIR = Path(os.getenv("SLIDE_EXPLAINER_OUTPUT_DIR", "outputs"))
