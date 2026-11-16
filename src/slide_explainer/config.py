@@ -38,7 +38,8 @@ AGENT_MODELS: dict[str, ModelConfig] = {
     "router": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=1024),
     "critic": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=4000),
     # thinking: without a scratchpad, Haiku drafted and word-counted inside the transition text
-    "transition": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=4000, thinking=True),
+    # one call writes a whole section's transitions (up to ~8), so a higher output cap
+    "transition": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=8000, thinking=True),
 }
 
 OUTPUT_DIR = Path(os.getenv("SLIDE_EXPLAINER_OUTPUT_DIR", "outputs"))

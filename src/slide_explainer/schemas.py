@@ -68,6 +68,17 @@ class Transition(BaseModel):
     return_to_slide: int | None = None  # return: the earlier slide we go back to
 
 
+class TransitionText(BaseModel):
+    before_slide: int
+    text: str
+
+
+class TransitionTexts(BaseModel):
+    """The Transition agent's answer: the texts for one group (a section, or intro/outro)."""
+
+    transitions: list[TransitionText]
+
+
 class QuizQuestion(BaseModel):
     question: str
     options: list[str]
