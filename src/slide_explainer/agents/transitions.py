@@ -11,10 +11,17 @@ from slide_explainer.config import MAX_CONCURRENCY, OUTPUT_DIR
 from slide_explainer.export import lecture_markdown
 from slide_explainer.llm.client import Content, LLMClient
 from slide_explainer.llm.cost import CostTracker
-from slide_explainer.schemas import DeckMap, SlideExplanation, Transition
+from slide_explainer.schemas import DeckMap, SlideExplanation, Transition, TransitionKind
 
 log = logging.getLogger(__name__)
 PROMPT = (Path(__file__).parent.parent / "prompts" / "transitions.md").read_text(encoding="utf-8")
+WORD_LIMITS: dict[TransitionKind, int] = {
+    "deck_intro": 60,
+    "continue": 30,
+    "new_section": 80,
+    "return": 30,
+    "deck_outro": 60,
+}
 
 
 def section_number(deck_map: DeckMap, slide: int) -> int:
@@ -64,8 +71,20 @@ def build_content(
     t: Transition, deck_map: DeckMap, explanations: dict[int, SlideExplanation]
 ) -> Content:
     """Only what this kind of transition needs."""
+    if t.kind == "deck_intro":
+        position = "the very start of the lecture, before slide 1"
+    elif t.kind == "deck_outro":
+        position = f"the very end of the lecture, after the last slide ({t.before_slide - 1})"
+    else:
+        position = (
+            f"the reader has just finished slide {t.before_slide - 1}; "
+            f"your text appears right before slide {t.before_slide}'s explanation"
+        )
     parts: Content = [
-        f"Deck: {deck_map.deck_title}\nTopic: {deck_map.main_topic}\nTransition kind: {t.kind}"
+        f"Deck: {deck_map.deck_title}\nTopic: {deck_map.main_topic}\n"
+        f"Transition kind: {t.kind}\n"
+        f"Position: {position}\n"
+        f"Length: at most {WORD_LIMITS[t.kind]} words, one paragraph"
     ]
     if t.kind in ("deck_intro", "deck_outro"):
         parts.append(
@@ -91,14 +110,34 @@ def build_content(
     return parts
 
 
+def problem(kind: TransitionKind, text: str) -> str | None:
+    """Why a written transition breaks the rules, or None if it is fine."""
+    if "\n" in text:  # e.g. a planning note, a blank line, then the transition
+        return "more than one paragraph"
+    words = len(text.split())
+    if words > WORD_LIMITS[kind] * 1.5:  # some slack: retry only clear overruns
+        return f"too long ({words} words)"
+    return None
+
+
 def write_transition(
     client: LLMClient,
     t: Transition,
     deck_map: DeckMap,
     explanations: dict[int, SlideExplanation],
 ) -> Transition:
-    text = client.complete("transition", PROMPT, build_content(t, deck_map, explanations))
-    return t.model_copy(update={"text": text.strip()})
+    """Write the text; if it breaks the rules, retry once with the reason, then keep it."""
+    content = build_content(t, deck_map, explanations)
+    text = client.complete("transition", PROMPT, content).strip()
+    if issue := problem(t.kind, text):
+        content = content + [
+            f"Your previous answer was rejected: {issue}. Write it again: only the "
+            f"transition text, one paragraph, at most {WORD_LIMITS[t.kind]} words."
+        ]
+        text = client.complete("transition", PROMPT, content).strip()
+        if issue := problem(t.kind, text):
+            log.warning("transitions: before slide %d still %s; kept", t.before_slide, issue)
+    return t.model_copy(update={"text": text})
 
 
 def write_all(

@@ -5,6 +5,7 @@ from slide_explainer.agents.transitions import (
     build_content,
     plan_transitions,
     write_all,
+    write_transition,
 )
 from slide_explainer.config import CHEAP_MODEL
 from slide_explainer.export import lecture_markdown
@@ -40,6 +41,21 @@ class TransitionProvider:
         if self.fail_before is not None and f"Next slide {self.fail_before}:" in "\n".join(content):
             raise RuntimeError("simulated API failure")
         return LLMResponse("  A bridge.\n", "claude-haiku-5-5", Usage(50, 20))
+
+
+class ScriptedProvider:
+    """Fake LLM that returns the given answers in order and records each call's content."""
+
+    def __init__(self, *answers: str) -> None:
+        self.answers = list(answers)
+        self.contents = []
+
+    def generate(self, cfg, system, content) -> LLMResponse:
+        self.contents.append(content)
+        return LLMResponse(self.answers.pop(0), "claude-haiku-5-5", Usage(50, 20))
+
+
+RETURN_6 = Transition(before_slide=6, kind="return", return_to_slide=2)  # limit: 30 words
 
 
 def test_plan_decides_every_kind():
@@ -87,6 +103,36 @@ def test_write_all_uses_the_cheap_model_and_fills_text():
     assert sorted(transitions) == list(range(1, 9))
     assert all(t.text == "A bridge." for t in transitions.values())
     assert all(cfg.model == CHEAP_MODEL for cfg in provider.cfgs)
+    assert len(provider.cfgs) == 8  # a good answer is never retried
+
+
+def test_build_content_states_position_and_length():
+    content = build_content(RETURN_6, DECK, explained(*range(1, 8)))
+
+    assert "Position: the reader has just finished slide 5" in content[0]
+    assert "at most 30 words" in content[0]
+
+
+def test_too_long_answer_is_retried_once_with_the_reason():
+    provider = ScriptedProvider("word " * 60, "Back to slide 2 for a moment.")
+    client = LLMClient(CostTracker(), provider)
+
+    t = write_transition(client, RETURN_6, DECK, explained(*range(1, 8)))
+
+    assert t.text == "Back to slide 2 for a moment."
+    assert len(provider.contents) == 2
+    assert "rejected: too long (60 words)" in provider.contents[1][-1]
+
+
+def test_still_broken_after_retry_is_kept_and_logged(caplog):
+    leak = "One sentence, bridging.\n\nBack to slide 2."
+    client = LLMClient(CostTracker(), ScriptedProvider(leak, leak))
+
+    with caplog.at_level(logging.WARNING):
+        t = write_transition(client, RETURN_6, DECK, explained(*range(1, 8)))
+
+    assert t.text == leak  # kept: a flawed bridge beats a missing one
+    assert "before slide 6 still more than one paragraph" in caplog.text
 
 
 def test_failed_transition_is_skipped_and_logged(caplog):
