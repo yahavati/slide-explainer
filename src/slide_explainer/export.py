@@ -1,6 +1,6 @@
 """Markdown export, shared by the baseline and the multi-agent pipeline."""
 
-from slide_explainer.schemas import SlideExplanation
+from slide_explainer.schemas import DeckMap, SlideExplanation, Transition
 
 
 def explanation_lines(e: SlideExplanation) -> list[str]:
@@ -14,4 +14,35 @@ def explanations_markdown(explanations: list[SlideExplanation]) -> str:
     lines = ["# Explanations", ""]
     for e in explanations:
         lines += explanation_lines(e)
+    return "\n".join(lines)
+
+
+def transition_lines(t: Transition) -> list[str]:
+    """Each kind looks different: cards for intro/outro, a divider for a new section,
+    a subtle line for continue, a linked line for return."""
+    if t.kind == "deck_intro":
+        return [f"> **About this lecture.** {t.text}", ""]
+    if t.kind == "new_section":
+        return ["---", "", f"# {t.opens_section}", "", f"> {t.text}", ""]
+    if t.kind == "return":
+        n = t.return_to_slide
+        return [f"*↩ {t.text} ([slide {n}](#slide-{n}))*", ""]
+    if t.kind == "deck_outro":
+        return ["---", "", f"> **Wrap-up.** {t.text}", ""]
+    return [f"*{t.text}*", ""]  # continue
+
+
+def lecture_markdown(
+    deck_map: DeckMap,
+    explanations: dict[int, SlideExplanation],
+    transitions: dict[int, Transition],
+    n_slides: int,
+) -> str:
+    """The whole deck as one lecture: each slide's transition, then its explanation."""
+    lines = [f"# {deck_map.deck_title}", ""]
+    for i in range(1, n_slides + 2):  # n_slides + 1 holds the outro
+        if i in transitions:
+            lines += transition_lines(transitions[i])
+        if i in explanations:
+            lines += [f'<a id="slide-{i}"></a>', ""] + explanation_lines(explanations[i])
     return "\n".join(lines)

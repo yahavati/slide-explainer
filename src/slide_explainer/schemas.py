@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 SlideType = Literal["text", "diagram", "formula", "code", "table", "title"]
 SlideRole = Literal["intro", "definition", "example", "deep_dive", "recap", "other"]
+TransitionKind = Literal["deck_intro", "continue", "new_section", "return", "deck_outro"]
 
 
 class Slide(BaseModel):
@@ -56,6 +57,15 @@ class Review(BaseModel):
     slide_index: int
     approved: bool  # false = at least one invented or wrong claim
     issues: list[str]  # one line per problem; empty when approved
+
+
+class Transition(BaseModel):
+    before_slide: int  # the slide it leads into; deck_outro uses last slide + 1
+    kind: TransitionKind  # decided in code from the DeckMap, never by the model
+    text: str = ""  # written by the LLM (empty until then)
+    closes_section: str | None = None  # new_section: the section we leave
+    opens_section: str | None = None  # new_section: the section we enter
+    return_to_slide: int | None = None  # return: the earlier slide we go back to
 
 
 class QuizQuestion(BaseModel):
