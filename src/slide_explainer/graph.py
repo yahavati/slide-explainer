@@ -1,5 +1,6 @@
 """The pipeline as a LangGraph graph:
-extract -> map -> route -> explain (parallel) -> critic <-> revise (retry loop) -> summarize."""
+extract -> map -> route -> explain (parallel) -> critic <-> revise (retry loop)
+-> transitions -> summarize."""
 
 import argparse
 import time
@@ -12,7 +13,9 @@ from slide_explainer.agents.explainers import explain_all, save_explanations
 from slide_explainer.agents.mapper import load_or_map
 from slide_explainer.agents.router import route_all, save_routes
 from slide_explainer.agents.summarizer import summarize
+from slide_explainer.agents.transitions import save_transitions, write_all
 from slide_explainer.config import MAX_CRITIC_RETRIES, OUTPUT_DIR
+from slide_explainer.export import lecture_markdown
 from slide_explainer.ingest.pdf_extractor import extract_pdf, save_slides
 from slide_explainer.llm.client import LLMClient
 from slide_explainer.llm.cost import CostTracker
@@ -29,8 +32,8 @@ def slides_to_retry(state: DeckState) -> list[int]:
 
 
 def after_critic(state: DeckState) -> str:
-    """The conditional edge: back to the explainer, or on to the summary."""
-    return "revise" if slides_to_retry(state) else "summarize"
+    """The conditional edge: back to the explainer, or on to the transitions."""
+    return "revise" if slides_to_retry(state) else "transitions"
 
 
 def build_graph(client: LLMClient, out_dir: Path):
@@ -72,6 +75,11 @@ def build_graph(client: LLMClient, out_dir: Path):
             "cost_usd": client.tracker.total_usd,
         }
 
+    def transitions_node(state: DeckState) -> dict:
+        # Runs after the critic loop, so it bridges the final (approved or rewritten) explanations.
+        transitions = write_all(client, state.deck_map, state.explanations, len(state.slides))
+        return {"transitions": transitions, "cost_usd": client.tracker.total_usd}
+
     def summarize_node(state: DeckState) -> dict:
         summary = summarize(client, state.deck_map, state.explanations)
         return {"summary": summary, "cost_usd": client.tracker.total_usd}
@@ -83,14 +91,16 @@ def build_graph(client: LLMClient, out_dir: Path):
     graph.add_node("explain", explain_node)
     graph.add_node("critic", critic_node)
     graph.add_node("revise", revise_node)
+    graph.add_node("transitions", transitions_node)
     graph.add_node("summarize", summarize_node)
     graph.add_edge(START, "extract")
     graph.add_edge("extract", "map")
     graph.add_edge("map", "route")
     graph.add_edge("route", "explain")
     graph.add_edge("explain", "critic")
-    graph.add_conditional_edges("critic", after_critic, ["revise", "summarize"])
+    graph.add_conditional_edges("critic", after_critic, ["revise", "transitions"])
     graph.add_edge("revise", "critic")
+    graph.add_edge("transitions", "summarize")
     graph.add_edge("summarize", END)
     return graph.compile()
 
@@ -102,7 +112,7 @@ def run_pipeline(pdf_path: str | Path, out_dir: Path, client: LLMClient) -> Deck
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Full pipeline: extract, map, route, explain, critic, summarize"
+        description="Full pipeline: extract, map, route, explain, critic, transitions, summarize"
     )
     parser.add_argument("pdf", help="path to the PDF deck")
     parser.add_argument("--out", help="output folder (default: outputs/<pdf name>)")
@@ -119,6 +129,10 @@ def main() -> None:
     save_reviews(state.reviews, out_dir)
     save_review_history(state.review_history, out_dir)
     md_path = save_explanations(state.explanations, out_dir)
+    save_transitions(state.transitions, out_dir)
+    n_slides = len(state.slides)
+    lecture = lecture_markdown(state.deck_map, state.explanations, state.transitions, n_slides)
+    (out_dir / "lecture.md").write_text(lecture, encoding="utf-8")
     (out_dir / "summary.md").write_text(state.summary or "", encoding="utf-8")
     tracker.save(out_dir / "pipeline_cost.json")
 
@@ -131,6 +145,9 @@ def main() -> None:
         f"critic: {approved}/{len(state.reviews)} approved | retried: {state.retries}"
         f" | still rejected: {rejected}"
     )
+    print(
+        f"transitions: {len(state.transitions)}/{n_slides + 1}"
+    )  # intro + one per slide 2..n + outro
     print(f"cost ${state.cost_usd:.3f} | {seconds:.0f}s | -> {md_path.parent}")
 
 

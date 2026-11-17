@@ -2,7 +2,7 @@ import json
 import logging
 import re
 
-from slide_explainer.agents import critic, explainers, mapper, router, summarizer
+from slide_explainer.agents import critic, explainers, mapper, router, summarizer, transitions
 from slide_explainer.agents.critic import save_review_history
 from slide_explainer.graph import run_pipeline
 from slide_explainer.llm.client import LLMClient, LLMResponse
@@ -48,6 +48,11 @@ class PipelineProvider:
             if self.reject.get(slide, 0) > 0:  # one critic call per slide per round: no race
                 self.reject[slide] -= 1
                 answer = REJECTED
+        elif transitions.PROMPT in system:
+            agent = "transition"  # answer exactly the requested items, so nothing is retried
+            wanted = re.findall(r"- before slide (\d+) \|", content[-1])
+            items = [{"before_slide": int(i), "text": "Bridge."} for i in wanted]
+            answer = json.dumps({"transitions": items})
         elif explainers.PROMPT in system:  # the specialized prompts start with it too
             agent, answer = "explainer", EXPLANATION_JSON
             if f"--- Slide {self.fail_on_slide} to explain" in text:
@@ -70,6 +75,8 @@ def test_pipeline_fills_every_field(tmp_path):
     assert state.deck_map.deck_title == "Deck"
     assert sorted(state.routes) == [1, 2, 3]
     assert sorted(state.explanations) == [1, 2, 3]
+    assert sorted(state.transitions) == [1, 2, 3, 4]  # intro, before 2, before 3, outro
+    assert all(t.text == "Bridge." for t in state.transitions.values())
     assert state.summary == SUMMARY
     assert state.cost_usd == tracker.total_usd > 0
 
@@ -83,7 +90,8 @@ def test_nodes_run_in_order_and_pass_data(tmp_path):
 
     agents = [agent for agent, _ in provider.calls]
     first_pass = ["mapper"] + ["router"] * 3 + ["explainer"] * 3 + ["critic"] * 3
-    assert agents == first_pass + ["summarizer"]  # all approved: no retry
+    # all approved: no retry; 4 transition groups: intro | section 1 | section 2 | outro
+    assert agents == first_pass + ["transition"] * 4 + ["summarizer"]
     assert "Fake explanation." in provider.calls[-1][1]  # summarizer got the explanations
 
 
@@ -109,8 +117,9 @@ def test_rejected_slide_is_rewritten_once_then_approved(tmp_path):
 
     agents = [agent for agent, _ in provider.calls]
     first_pass = ["mapper"] + ["router"] * 3 + ["explainer"] * 3 + ["critic"] * 3
-    assert agents == first_pass + ["explainer", "critic", "summarizer"]
-    assert "Issues to fix:\n- invented claim" in provider.calls[-3][1]  # the rewrite request
+    assert agents == first_pass + ["explainer", "critic"] + ["transition"] * 4 + ["summarizer"]
+    rewrite = provider.calls[len(first_pass)][1]  # the first call after the first pass
+    assert "Issues to fix:\n- invented claim" in rewrite
     assert state.retries == {2: 1}
     assert all(r.approved for r in state.reviews.values())
 
