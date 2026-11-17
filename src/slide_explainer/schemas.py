@@ -84,6 +84,13 @@ class QuizQuestion(BaseModel):
     options: list[str]
     answer_index: int  # 0-based index into options
     source_slides: list[int]
+    explanation: str = ""  # why the answer is right (empty in older outputs)
+
+
+class Quiz(BaseModel):
+    """The Quiz agent's answer: all the deck's questions."""
+
+    questions: list[QuizQuestion]
 
 
 class BaselineResult(BaseModel):

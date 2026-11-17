@@ -1,6 +1,6 @@
 """Markdown export, shared by the baseline and the multi-agent pipeline."""
 
-from slide_explainer.schemas import DeckMap, SlideExplanation, Transition
+from slide_explainer.schemas import DeckMap, QuizQuestion, SlideExplanation, Transition
 
 
 def explanation_lines(e: SlideExplanation) -> list[str]:
@@ -15,6 +15,18 @@ def explanations_markdown(explanations: list[SlideExplanation]) -> str:
     for e in explanations:
         lines += explanation_lines(e)
     return "\n".join(lines)
+
+
+def quiz_lines(quiz: list[QuizQuestion]) -> list[str]:
+    lines = ["# Quiz", ""]
+    for i, q in enumerate(quiz, start=1):
+        lines.append(f"{i}. {q.question}")
+        lines += [f"   {chr(ord('A') + j)}. {opt}" for j, opt in enumerate(q.options)]
+        lines.append(f"   Answer: {chr(ord('A') + q.answer_index)} (slides {q.source_slides})")
+        if q.explanation:
+            lines.append(f"   {q.explanation}")
+        lines.append("")
+    return lines
 
 
 def transition_lines(t: Transition) -> list[str]:

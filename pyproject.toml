@@ -23,7 +23,8 @@ slide-summarize = "slide_explainer.agents.summarizer:main"
 slide-route = "slide_explainer.agents.router:main"
 slide-critic = "slide_explainer.agents.critic:main"
 slide-transitions = "slide_explainer.agents.transitions:main"
-slide-run = "slide_explainer.graph:main"
+slide-quiz = "slide_explainer.agents.quiz:main"
+slide-run ="slide_explainer.graph:main"
 
 [dependency-groups]
 dev = [
