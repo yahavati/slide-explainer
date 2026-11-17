@@ -17,17 +17,20 @@ from slide_explainer.schemas import DeckMap, Quiz, QuizQuestion, SlideExplanatio
 
 log = logging.getLogger(__name__)
 PROMPT = (Path(__file__).parent.parent / "prompts" / "quiz.md").read_text(encoding="utf-8")
-SLIDES_PER_QUESTION = 4
+CONTENT_ROLES = {"definition", "example", "deep_dive"}
+SLIDES_PER_QUESTION = 3  # per content slide
 N_OPTIONS = 4
+LENGTH_RATIO = 1.5  # correct option vs. the others' average length, in words
 
 
 def question_counts(deck_map: DeckMap) -> dict[int, int]:
-    """Section number -> how many questions: about one per 4 slides, at least one,
-    none for a one-slide section (e.g. the title)."""
+    """Section number -> how many questions: about one per 3 content slides (definition,
+    example, deep dive), at least one; none for a section without them (agenda, closing)."""
     counts = {}
     for k, s in enumerate(deck_map.sections):
-        size = s.last_slide - s.first_slide + 1
-        counts[k] = 0 if size < 2 else max(1, round(size / SLIDES_PER_QUESTION))
+        slides = range(s.first_slide, s.last_slide + 1)
+        content = sum(deck_map.slide_roles.get(i) in CONTENT_ROLES for i in slides)
+        counts[k] = max(1, round(content / SLIDES_PER_QUESTION)) if content else 0
     return counts
 
 
@@ -61,6 +64,9 @@ def problem(q: QuizQuestion, explanations: dict[int, SlideExplanation]) -> str |
         return "two options are the same"
     if not 0 <= q.answer_index < N_OPTIONS:
         return f"answer_index {q.answer_index} is out of range"
+    others = [len(o.split()) for i, o in enumerate(q.options) if i != q.answer_index]
+    if len(q.options[q.answer_index].split()) > LENGTH_RATIO * sum(others) / len(others):
+        return "the correct option is much longer than the others, so it can be guessed"
     if not q.source_slides:
         return "no source slides"
     if unknown := [i for i in q.source_slides if i not in explanations]:

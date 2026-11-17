@@ -6,6 +6,7 @@ the deck summary, and how many questions to write for each section.
 Write multiple-choice questions:
 - Exactly the number asked for each section. A question belongs to the section of its
   last source slide.
+- Ask about the ideas, not about the agenda, the order of topics or what is optional.
 - Test understanding, not memory: why something works, what happens in a given case,
   how two ideas differ, which step comes next in a worked example. Avoid questions that
   can be answered by matching a sentence or a slide title.
