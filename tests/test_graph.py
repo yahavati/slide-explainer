@@ -2,7 +2,7 @@ import json
 import logging
 import re
 
-from slide_explainer.agents import critic, explainers, mapper, router, summarizer, transitions
+from slide_explainer.agents import critic, explainers, mapper, quiz, router, summarizer, transitions
 from slide_explainer.agents.critic import save_review_history
 from slide_explainer.graph import run_pipeline
 from slide_explainer.llm.client import LLMClient, LLMResponse
@@ -10,7 +10,20 @@ from slide_explainer.llm.cost import CostTracker, Usage
 from tests.test_extractor import make_pdf
 from tests.test_mapper import make_map
 
-MAP_JSON = make_map([(1, 2), (3, 3)]).model_dump_json()  # 2 sections for a 3-slide deck
+ROLES = {1: "definition", 2: "example", 3: "other"}  # section 1 gets 1 quiz question
+MAP_JSON = make_map([(1, 2), (3, 3)], roles=ROLES).model_dump_json()  # 2 sections, 3 slides
+QUIZ_JSON = json.dumps(
+    {
+        "questions": [
+            {
+                "question": "Q?",
+                "options": ["a", "b", "c", "d"],
+                "answer_index": 0,
+                "source_slides": [1],
+            }
+        ]
+    }
+)
 ROUTE_JSON = json.dumps({"slide_index": 0, "slide_type": "text", "confidence": 0.9})
 EXPLANATION_JSON = json.dumps(
     {
@@ -30,9 +43,13 @@ class PipelineProvider:
     """Fake LLM that answers as each agent, recognized by its system prompt."""
 
     def __init__(
-        self, fail_on_slide: int | None = None, reject: dict[int, int] | None = None
+        self,
+        fail_on_slide: int | None = None,
+        reject: dict[int, int] | None = None,
+        fail_quiz: bool = False,
     ) -> None:
         self.fail_on_slide = fail_on_slide
+        self.fail_quiz = fail_quiz
         self.reject = dict(reject or {})  # slide -> how many more times the critic rejects it
         self.calls: list[tuple[str, str]] = []  # (agent, content text), in call order
 
@@ -57,6 +74,10 @@ class PipelineProvider:
             agent, answer = "explainer", EXPLANATION_JSON
             if f"--- Slide {self.fail_on_slide} to explain" in text:
                 raise RuntimeError("simulated API failure")
+        elif quiz.PROMPT in system:
+            agent, answer = "quiz", QUIZ_JSON
+            if self.fail_quiz:
+                raise RuntimeError("simulated API failure")
         else:
             assert summarizer.PROMPT in system
             agent, answer = "summarizer", SUMMARY
@@ -78,6 +99,7 @@ def test_pipeline_fills_every_field(tmp_path):
     assert sorted(state.transitions) == [1, 2, 3, 4]  # intro, before 2, before 3, outro
     assert all(t.text == "Bridge." for t in state.transitions.values())
     assert state.summary == SUMMARY
+    assert [q.question for q in state.quiz] == ["Q?"]
     assert state.cost_usd == tracker.total_usd > 0
 
 
@@ -91,8 +113,9 @@ def test_nodes_run_in_order_and_pass_data(tmp_path):
     agents = [agent for agent, _ in provider.calls]
     first_pass = ["mapper"] + ["router"] * 3 + ["explainer"] * 3 + ["critic"] * 3
     # all approved: no retry; 4 transition groups: intro | section 1 | section 2 | outro
-    assert agents == first_pass + ["transition"] * 4 + ["summarizer"]
-    assert "Fake explanation." in provider.calls[-1][1]  # summarizer got the explanations
+    assert agents == first_pass + ["transition"] * 4 + ["summarizer", "quiz"]
+    assert "Fake explanation." in provider.calls[-2][1]  # summarizer got the explanations
+    assert SUMMARY in provider.calls[-1][1]  # quiz got the summary
 
 
 def test_one_failing_slide_still_reaches_the_summary(tmp_path, caplog):
@@ -108,6 +131,19 @@ def test_one_failing_slide_still_reaches_the_summary(tmp_path, caplog):
     assert "slide 2 failed" in caplog.text
 
 
+def test_failed_quiz_still_finishes(tmp_path, caplog):
+    pdf = tmp_path / "deck.pdf"
+    make_pdf(pdf)
+    client = LLMClient(CostTracker(), PipelineProvider(fail_quiz=True))
+
+    with caplog.at_level(logging.ERROR):
+        state = run_pipeline(pdf, tmp_path / "out", client)
+
+    assert state.summary == SUMMARY
+    assert state.quiz == []
+    assert "quiz failed" in caplog.text
+
+
 def test_rejected_slide_is_rewritten_once_then_approved(tmp_path):
     pdf = tmp_path / "deck.pdf"
     make_pdf(pdf)
@@ -117,7 +153,8 @@ def test_rejected_slide_is_rewritten_once_then_approved(tmp_path):
 
     agents = [agent for agent, _ in provider.calls]
     first_pass = ["mapper"] + ["router"] * 3 + ["explainer"] * 3 + ["critic"] * 3
-    assert agents == first_pass + ["explainer", "critic"] + ["transition"] * 4 + ["summarizer"]
+    retry = ["explainer", "critic"]
+    assert agents == first_pass + retry + ["transition"] * 4 + ["summarizer", "quiz"]
     rewrite = provider.calls[len(first_pass)][1]  # the first call after the first pass
     assert "Issues to fix:\n- invented claim" in rewrite
     assert state.retries == {2: 1}

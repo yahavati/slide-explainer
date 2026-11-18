@@ -126,3 +126,11 @@ def test_still_missing_after_retry_logs_and_returns_fewer(caplog):
 
     assert [x.question for x in quiz] == ["About S3"]
     assert "section 'S6' has 0/2 questions after a retry" in caplog.text
+
+
+def test_no_teaching_slides_means_no_call():
+    title_only = make_map([(1, 2)], roles={1: "intro", 2: "other"})
+    provider = ScriptedProvider()  # no answers: a call would fail
+
+    assert write_quiz(LLMClient(CostTracker(), provider), title_only, EXPLAINED, "S.") == []
+    assert provider.contents == []

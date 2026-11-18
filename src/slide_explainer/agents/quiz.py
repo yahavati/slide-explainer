@@ -116,6 +116,8 @@ def write_quiz(
     """One call for the whole deck; one retry for missing or broken questions;
     then correct answers spread evenly over A-D."""
     counts = question_counts(deck_map)
+    if not any(counts.values()):  # no teaching slides (e.g. a title-only deck): no call
+        return []
     content = build_content(deck_map, explanations, summary, counts)
     kept, rejected = accept(ask(client, content), counts, deck_map, explanations)
 

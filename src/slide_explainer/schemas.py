@@ -114,4 +114,5 @@ class DeckState(BaseModel):
     retries: dict[int, int] = {}  # slide -> rewrites after a rejection (filled by: revise)
     transitions: dict[int, Transition] = {}  # filled by: transitions (key = before_slide)
     summary: str | None = None  # filled by: summarize
+    quiz: list[QuizQuestion] = []  # filled by: quiz
     cost_usd: float = 0.0  # total so far, updated after each LLM node
