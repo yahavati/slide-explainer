@@ -1,10 +1,21 @@
 import json
+from pathlib import Path
 
-from eval.metrics import COVERAGE_PROMPT, judge_slide, load_system, score
-from slide_explainer.config import CHEAP_MODEL
+from eval.metrics import (
+    COVERAGE_PROMPT,
+    FAITHFULNESS_PROMPT,
+    Problem,
+    faithfulness,
+    faithfulness_scores,
+    judge_slide,
+    load_system,
+    score,
+    words,
+)
+from slide_explainer.config import CHEAP_MODEL, JUDGE_MODEL
 from slide_explainer.llm.client import LLMClient, LLMResponse
 from slide_explainer.llm.cost import CostTracker, Usage
-from slide_explainer.schemas import BaselineResult, SlideExplanation
+from slide_explainer.schemas import BaselineResult, DeckMap, Section, Slide, SlideExplanation
 
 
 def expl(i: int, text: str = "E") -> SlideExplanation:
@@ -55,3 +66,68 @@ def test_load_system_reads_each_file_or_none(tmp_path):
     assert sorted(load_system(tmp_path, "baseline")) == [1, 2]
     assert load_system(tmp_path, "full")[1].explanation == "Full."
     assert load_system(tmp_path, "no_critic") is None  # first-pass file missing: not run
+
+
+# --- Faithfulness ---
+
+
+class FaithProvider:
+    """Fake judge: returns the given problems and records each call."""
+
+    def __init__(self, problems: list[dict]) -> None:
+        self.problems = problems
+        self.calls = []
+
+    def generate(self, cfg, system, content) -> LLMResponse:
+        assert system.startswith(FAITHFULNESS_PROMPT)
+        self.calls.append((cfg, content))
+        return LLMResponse(json.dumps({"problems": self.problems}), JUDGE_MODEL, Usage(50, 10))
+
+
+DECK = DeckMap(
+    deck_title="D",
+    main_topic="M",
+    audience_level="intro",
+    sections=[Section(title="S", first_slide=1, last_slide=2, summary="")],
+    key_concepts=[],
+    slide_roles={1: "definition", 2: "example"},
+    depends_on={},
+)
+
+
+def test_judge_sees_the_slide_image_and_the_explanation():
+    slide = Slide(index=1, image_path="p1.png", raw_text="hadd = 13", step_image_paths=["p1.png"])
+    wrong = {"claim": "hadd = 12", "kind": "contradiction", "slide_shows": "hadd = 13"}
+    provider = FaithProvider([wrong])
+
+    problems = faithfulness(
+        LLMClient(CostTracker(), provider), [slide], DECK, {1: expl(1, "So hadd = 12.")}
+    )
+
+    assert problems[1][0].kind == "contradiction"
+    cfg, content = provider.calls[0]
+    assert cfg.model == JUDGE_MODEL
+    assert Path("p1.png") in content  # the image, sent like the explainer's
+    assert any("So hadd = 12." in str(part) for part in content)
+
+
+def test_slides_without_an_explanation_are_not_judged():
+    slides = [Slide(index=i, image_path=f"p{i}.png", raw_text="t") for i in (1, 2)]
+    provider = FaithProvider([])
+
+    problems = faithfulness(LLMClient(CostTracker(), provider), slides, DECK, {2: expl(2)})
+
+    assert problems == {2: []} and len(provider.calls) == 1
+
+
+def test_faithfulness_scores_are_per_100_words():
+    bad = Problem(claim="x", kind="unsupported", slide_shows="not on the slide")
+    wrong = Problem(claim="y", kind="contradiction", slide_shows="z")
+    explanations = {1: expl(1, " ".join(["w"] * 50)), 2: expl(2, " ".join(["w"] * 50))}
+    n = words(explanations[1]) + words(explanations[2])  # includes the titles
+
+    s = faithfulness_scores({1: [bad, wrong], 2: []}, explanations)
+
+    assert s["clean_slides"] == 0.5
+    assert s["per_100_words"] == 100 * 2 / n
+    assert (s["contradictions"], s["unsupported"], s["words"]) == (1, 1, n)

@@ -1,25 +1,31 @@
-"""Evaluation metrics. Coverage: the share of hand-written key points an explanation covers.
+"""Evaluation metrics, per system (baseline, no_critic, full).
 
-uv run python -m eval.metrics <deck name>   (after slide-run and slide-baseline on that deck)
+Coverage: the share of hand-written key points an explanation covers.
+Faithfulness: claims an independent judge finds contradicted by, or missing from, the slide.
+
+uv run python -m eval.metrics <deck name> [--metric coverage|faithfulness]
+(after slide-run and slide-baseline on that deck)
 """
 
 import argparse
 import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel
 
 from eval.key_points import DATA_DIR, read_key_points
+from slide_explainer.agents import critic
 from slide_explainer.config import MAX_CONCURRENCY, OUTPUT_DIR
 from slide_explainer.export import explanation_lines
 from slide_explainer.llm.client import LLMClient
 from slide_explainer.llm.cost import CostTracker
-from slide_explainer.schemas import BaselineResult, SlideExplanation
+from slide_explainer.schemas import BaselineResult, DeckMap, Slide, SlideExplanation
 
-COVERAGE_PROMPT = (Path(__file__).parent / "prompts" / "coverage_judge.md").read_text(
-    encoding="utf-8"
-)
+PROMPTS = Path(__file__).parent / "prompts"
+COVERAGE_PROMPT = (PROMPTS / "coverage_judge.md").read_text(encoding="utf-8")
+FAITHFULNESS_PROMPT = (PROMPTS / "faithfulness_judge.md").read_text(encoding="utf-8")
 SYSTEMS = ["baseline", "no_critic", "full"]
 
 
@@ -30,6 +36,16 @@ class PointVerdict(BaseModel):
 
 class CoverageJudgment(BaseModel):
     verdicts: list[PointVerdict]
+
+
+class Problem(BaseModel):
+    claim: str  # a short quote from the explanation
+    kind: Literal["contradiction", "unsupported"]
+    slide_shows: str  # what the slide actually says, or "not on the slide"
+
+
+class FaithfulnessJudgment(BaseModel):
+    problems: list[Problem]
 
 
 def load_system(out_dir: Path, system: str) -> dict[int, SlideExplanation] | None:
@@ -46,6 +62,9 @@ def load_system(out_dir: Path, system: str) -> dict[int, SlideExplanation] | Non
         return None
     items = json.loads(path.read_text(encoding="utf-8"))
     return {x["slide_index"]: SlideExplanation.model_validate(x) for x in items}
+
+
+# --- Coverage ---
 
 
 def judge_slide(
@@ -85,15 +104,8 @@ def score(verdicts: dict[int, list[bool]]) -> float:
     return sum(flat) / len(flat) if flat else 0.0
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Coverage of hand-written key points")
-    parser.add_argument("deck", help="deck name (the folder under eval/data and outputs)")
-    args = parser.parse_args()
-    key_points = read_key_points(DATA_DIR / args.deck / "key_points.md")
-    out_dir = OUTPUT_DIR / args.deck
-
-    tracker = CostTracker()
-    client = LLMClient(tracker)
+def run_coverage(client: LLMClient, deck: str, out_dir: Path) -> dict:
+    key_points = read_key_points(DATA_DIR / deck / "key_points.md")
     report = {}
     for system in SYSTEMS:
         explanations = load_system(out_dir, system)
@@ -103,10 +115,107 @@ def main() -> None:
         verdicts = coverage(client, key_points, explanations)
         report[system] = {"coverage": score(verdicts), "verdicts": verdicts}
         print(f"{system}: coverage {score(verdicts):.0%}")
+    return report
 
-    (out_dir / "eval_coverage.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-    tracker.save(out_dir / "eval_coverage_cost.json")
-    print(f"judge cost ${tracker.total_usd:.3f} -> {out_dir / 'eval_coverage.json'}")
+
+# --- Faithfulness ---
+
+
+def judge_faithfulness(
+    client: LLMClient,
+    slide: Slide,
+    explanation: SlideExplanation,
+    deck_map: DeckMap,
+    slides_by_index: dict[int, Slide],
+) -> list[Problem]:
+    """Problems in one explanation. The judge sees exactly what the explainer saw."""
+    content = critic.build_content(slide, explanation, deck_map, slides_by_index)
+    result = client.structured(
+        "judge_faithfulness", FAITHFULNESS_PROMPT, content, FaithfulnessJudgment
+    )
+    return result.problems
+
+
+def faithfulness(
+    client: LLMClient,
+    slides: list[Slide],
+    deck_map: DeckMap,
+    explanations: dict[int, SlideExplanation],
+) -> dict[int, list[Problem]]:
+    """slide -> problems, for every explained slide, judged in parallel."""
+    slides_by_index = {s.index: s for s in slides}
+
+    def run(slide: Slide) -> tuple[int, list[Problem]]:
+        explanation = explanations[slide.index]
+        problems = judge_faithfulness(client, slide, explanation, deck_map, slides_by_index)
+        return slide.index, problems
+
+    to_judge = [s for s in slides if s.index in explanations]
+    with ThreadPoolExecutor(max_workers=MAX_CONCURRENCY) as pool:
+        return dict(pool.map(run, to_judge))
+
+
+def words(explanation: SlideExplanation) -> int:
+    """Words in everything the student reads: explanation, key points and terms."""
+    return len(" ".join(explanation_lines(explanation)).split())
+
+
+def faithfulness_scores(
+    problems: dict[int, list[Problem]], explanations: dict[int, SlideExplanation]
+) -> dict:
+    """Per 100 words, so a longer explanation is neither rewarded nor punished for length."""
+    total_words = sum(words(explanations[i]) for i in problems)
+    flat = [p for ps in problems.values() for p in ps]
+    return {
+        "clean_slides": sum(not ps for ps in problems.values()) / len(problems),
+        "per_100_words": 100 * len(flat) / total_words if total_words else 0.0,
+        "contradictions": sum(p.kind == "contradiction" for p in flat),
+        "unsupported": sum(p.kind == "unsupported" for p in flat),
+        "words": total_words,
+    }
+
+
+def run_faithfulness(client: LLMClient, out_dir: Path) -> dict:
+    items = json.loads((out_dir / "slides.json").read_text(encoding="utf-8"))
+    slides = [Slide.model_validate(x) for x in items]
+    deck_map = DeckMap.model_validate_json((out_dir / "deck_map.json").read_text(encoding="utf-8"))
+    report = {}
+    for system in SYSTEMS:
+        explanations = load_system(out_dir, system)
+        if explanations is None:
+            print(f"{system}: not run, skipped")
+            continue
+        problems = faithfulness(client, slides, deck_map, explanations)
+        s = faithfulness_scores(problems, explanations)
+        detail = {i: [p.model_dump() for p in ps] for i, ps in problems.items() if ps}
+        report[system] = {**s, "problems": detail}
+        print(
+            f"{system}: clean slides {s['clean_slides']:.0%} | "
+            f"{s['per_100_words']:.2f} problems / 100 words | "
+            f"contradictions {s['contradictions']}, unsupported {s['unsupported']} | "
+            f"{s['words']} words"
+        )
+    return report
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Evaluate the systems on one deck")
+    parser.add_argument("deck", help="deck name (the folder under eval/data and outputs)")
+    parser.add_argument("--metric", choices=["coverage", "faithfulness"], default="coverage")
+    args = parser.parse_args()
+    out_dir = OUTPUT_DIR / args.deck
+
+    tracker = CostTracker()
+    client = LLMClient(tracker)
+    if args.metric == "coverage":
+        report = run_coverage(client, args.deck, out_dir)
+    else:
+        report = run_faithfulness(client, out_dir)
+
+    path = out_dir / f"eval_{args.metric}.json"
+    path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    tracker.save(out_dir / f"eval_{args.metric}_cost.json")
+    print(f"judge cost ${tracker.total_usd:.3f} -> {path}")
 
 
 if __name__ == "__main__":

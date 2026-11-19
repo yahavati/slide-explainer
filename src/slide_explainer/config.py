@@ -8,6 +8,8 @@ load_dotenv()  # reads .env (API key, overrides) into environment variables
 
 STRONG_MODEL = "claude-opus-5-5"  # vision + reasoning: $4 / $20 per 1M tokens (in / out)
 CHEAP_MODEL = "claude-haiku-5-5"  # simple, high-volume jobs: $0.10 / $0.50 per 1M tokens
+# eval only: neither the explainer (Opus) nor the critic (Haiku), so it does not grade itself
+JUDGE_MODEL = "claude-sonnet-5-5"  # $2 / $10 per 1M tokens
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,7 @@ AGENT_MODELS: dict[str, ModelConfig] = {
     "critic": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=4000),
     # Evaluation (eval/): judges, not part of the product
     "judge_coverage": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=2000),
+    "judge_faithfulness": ModelConfig(JUDGE_MODEL, max_tokens=8000),
     # thinking: without a scratchpad, Haiku drafted and word-counted inside the transition text
     # one call writes a whole section's transitions (up to ~8), so a higher output cap
     "transition": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=8000, thinking=True),
