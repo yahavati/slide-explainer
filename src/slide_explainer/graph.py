@@ -55,7 +55,11 @@ def build_graph(client: LLMClient, out_dir: Path):
 
     def explain_node(state: DeckState) -> dict:
         explanations = explain_all(client, state.slides, state.deck_map, state.routes)
-        return {"explanations": explanations, "cost_usd": client.tracker.total_usd}
+        return {
+            "explanations": explanations,
+            "first_pass": explanations,  # revise never touches this: "the system without critic"
+            "cost_usd": client.tracker.total_usd,
+        }
 
     def critic_node(state: DeckState) -> dict:
         # A review always belongs to the current explanation: check the ones without a review.
@@ -144,6 +148,7 @@ def main() -> None:
     save_reviews(state.reviews, out_dir)
     save_review_history(state.review_history, out_dir)
     md_path = save_explanations(state.explanations, out_dir)
+    save_explanations(state.first_pass, out_dir, name="explanations_first_pass")
     save_transitions(state.transitions, out_dir)
     n_slides = len(state.slides)
     lecture = lecture_markdown(state.deck_map, state.explanations, state.transitions, n_slides)

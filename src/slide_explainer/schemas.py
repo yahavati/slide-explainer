@@ -109,6 +109,7 @@ class DeckState(BaseModel):
     deck_map: DeckMap | None = None  # filled by: map
     routes: dict[int, RouteDecision] = {}  # filled by: route
     explanations: dict[int, SlideExplanation] = {}  # filled by: explain (failed slides missing)
+    first_pass: dict[int, SlideExplanation] = {}  # filled by: explain (before any rewrite; eval)
     reviews: dict[int, Review] = {}  # filled by: critic (only for the current explanation)
     review_history: list[Review] = []  # every review ever made, in order (filled by: critic)
     retries: dict[int, int] = {}  # slide -> rewrites after a rejection (filled by: revise)

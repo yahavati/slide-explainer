@@ -72,6 +72,8 @@ class PipelineProvider:
             answer = json.dumps({"transitions": items})
         elif explainers.PROMPT in system:  # the specialized prompts start with it too
             agent, answer = "explainer", EXPLANATION_JSON
+            if "Issues to fix:" in text:  # a rewrite: different text, to tell it from the first
+                answer = EXPLANATION_JSON.replace("Fake explanation.", "Fixed explanation.")
             if f"--- Slide {self.fail_on_slide} to explain" in text:
                 raise RuntimeError("simulated API failure")
         elif quiz.PROMPT in system:
@@ -100,6 +102,7 @@ def test_pipeline_fills_every_field(tmp_path):
     assert all(t.text == "Bridge." for t in state.transitions.values())
     assert state.summary == SUMMARY
     assert [q.question for q in state.quiz] == ["Q?"]
+    assert state.first_pass == state.explanations  # nothing rejected: no rewrite
     assert state.cost_usd == tracker.total_usd > 0
 
 
@@ -159,6 +162,10 @@ def test_rejected_slide_is_rewritten_once_then_approved(tmp_path):
     assert "Issues to fix:\n- invented claim" in rewrite
     assert state.retries == {2: 1}
     assert all(r.approved for r in state.reviews.values())
+    # the first pass keeps the original: the "without critic" system for the eval
+    assert state.first_pass[2].explanation == "Fake explanation."
+    assert state.explanations[2].explanation == "Fixed explanation."
+    assert state.first_pass[1] == state.explanations[1]  # not rejected: the same
 
 
 def test_always_rejected_slide_stops_after_two_retries(tmp_path):
