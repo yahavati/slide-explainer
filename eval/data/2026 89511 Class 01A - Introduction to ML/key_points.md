@@ -29,7 +29,7 @@ Leave a slide empty if it has nothing to learn (title, agenda).
 
 ## Slide 6
 
-- Deep learning is a subset of machine learning, which is a subset of AI
+- Deep learning lies entirely inside machine learning; machine learning lies mostly inside AI (the diagram shows a small part of ML outside AI)
 - Machine learning learns rules from examples; AI also includes programmed (non-learned) systems
 
 ## Slide 7
