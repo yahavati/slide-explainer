@@ -41,10 +41,25 @@ def read_key_points(path: Path) -> dict[int, list[str]]:
     return points
 
 
+def strip_previews(text: str) -> str:
+    """Remove the '> ' slide-text previews (copied from the deck) before committing:
+    only the hand-written points go into git. The points themselves are unchanged."""
+    lines = [line for line in text.splitlines() if not line.startswith(">")]
+    return "\n".join(lines) + "\n"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Write a key-points template for a test deck")
-    parser.add_argument("pdf", help="path to the PDF deck")
+    parser.add_argument("pdf", nargs="?", help="path to the PDF deck")
+    parser.add_argument("--strip", metavar="KEY_POINTS_MD", help="remove the slide previews")
     args = parser.parse_args()
+    if args.strip:
+        md = Path(args.strip)
+        md.write_text(strip_previews(md.read_text(encoding="utf-8")), encoding="utf-8")
+        print(f"previews removed -> {md}")
+        return
+    if not args.pdf:
+        parser.error("give a PDF, or --strip with a key_points.md")
     deck = Path(args.pdf).stem
     path = DATA_DIR / deck / "key_points.md"
     if path.exists():  # never overwrite hand-written work
