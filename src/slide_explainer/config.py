@@ -37,6 +37,8 @@ AGENT_MODELS: dict[str, ModelConfig] = {
     # Cheap model for simple, repeated jobs
     "router": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=1024),
     "critic": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=4000),
+    # Evaluation (eval/): judges, not part of the product
+    "judge_coverage": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=2000),
     # thinking: without a scratchpad, Haiku drafted and word-counted inside the transition text
     # one call writes a whole section's transitions (up to ~8), so a higher output cap
     "transition": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=8000, thinking=True),
