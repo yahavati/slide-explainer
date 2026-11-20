@@ -9,6 +9,7 @@ uv run python -m eval.metrics <deck name> [--metric coverage|faithfulness]
 
 import argparse
 import json
+import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Literal
@@ -17,9 +18,9 @@ from pydantic import BaseModel
 
 from eval.key_points import DATA_DIR, read_key_points
 from slide_explainer.agents import critic
-from slide_explainer.config import MAX_CONCURRENCY, OUTPUT_DIR
+from slide_explainer.config import MAPPER_IMAGE_MAX_EDGE, MAX_CONCURRENCY, OUTPUT_DIR
 from slide_explainer.export import explanation_lines
-from slide_explainer.llm.client import LLMClient
+from slide_explainer.llm.client import Content, LLMClient, SmallImage
 from slide_explainer.llm.cost import CostTracker
 from slide_explainer.schemas import BaselineResult, DeckMap, Slide, SlideExplanation
 
@@ -27,6 +28,8 @@ PROMPTS = Path(__file__).parent / "prompts"
 COVERAGE_PROMPT = (PROMPTS / "coverage_judge.md").read_text(encoding="utf-8")
 FAITHFULNESS_PROMPT = (PROMPTS / "faithfulness_judge.md").read_text(encoding="utf-8")
 SYSTEMS = ["baseline", "no_critic", "full"]
+# "slide 3", "slides 27 and 30", "slides 4, 5", Hebrew "שקף 3" / "שקפים 3 ו-4"
+SLIDE_REF = re.compile(r"(?:[Ss]lides?|שקפים|שקף)\s+(\d+(?:\s*(?:,|and|-|–|ו-?)\s*\d+)*)")
 
 
 class PointVerdict(BaseModel):
@@ -122,6 +125,34 @@ def run_coverage(client: LLMClient, deck: str, out_dir: Path) -> dict:
 # --- Faithfulness ---
 
 
+def mentioned_slides(explanation: SlideExplanation) -> set[int]:
+    """Slide numbers the explanation mentions."""
+    text = "\n".join(explanation_lines(explanation))
+    return {int(n) for m in SLIDE_REF.finditer(text) for n in re.findall(r"\d+", m.group(1))}
+
+
+def mentioned_content(
+    slide: Slide,
+    explanation: SlideExplanation,
+    deck_map: DeckMap,
+    slides_by_index: dict[int, Slide],
+) -> Content:
+    """Text + a small image of each mentioned slide the judge would not otherwise see.
+
+    The baseline saw the whole deck, so its correct references must not look unsupported.
+    """
+    known = {slide.index, *deck_map.depends_on.get(slide.index, [])}
+    parts: Content = []
+    for i in sorted(mentioned_slides(explanation) - known):
+        if i in slides_by_index:
+            other = slides_by_index[i]
+            parts += [
+                f"--- Slide {i} (mentioned by the explanation) ---\n{other.raw_text}",
+                SmallImage(Path(other.image_path), MAPPER_IMAGE_MAX_EDGE),
+            ]
+    return parts
+
+
 def judge_faithfulness(
     client: LLMClient,
     slide: Slide,
@@ -131,6 +162,8 @@ def judge_faithfulness(
 ) -> list[Problem]:
     """Problems in one explanation. The judge sees exactly what the explainer saw."""
     content = critic.build_content(slide, explanation, deck_map, slides_by_index)
+    # mentioned slides go before the explanation, which stays last
+    content[-1:-1] = mentioned_content(slide, explanation, deck_map, slides_by_index)
     result = client.structured(
         "judge_faithfulness", FAITHFULNESS_PROMPT, content, FaithfulnessJudgment
     )

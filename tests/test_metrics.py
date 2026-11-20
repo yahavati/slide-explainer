@@ -9,11 +9,13 @@ from eval.metrics import (
     faithfulness_scores,
     judge_slide,
     load_system,
+    mentioned_content,
+    mentioned_slides,
     score,
     words,
 )
 from slide_explainer.config import CHEAP_MODEL, JUDGE_MODEL
-from slide_explainer.llm.client import LLMClient, LLMResponse
+from slide_explainer.llm.client import LLMClient, LLMResponse, SmallImage
 from slide_explainer.llm.cost import CostTracker, Usage
 from slide_explainer.schemas import BaselineResult, DeckMap, Section, Slide, SlideExplanation
 
@@ -149,3 +151,23 @@ def test_claims_the_judge_cleared_are_dropped():
     problems = faithfulness(LLMClient(CostTracker(), provider), [slide], DECK, {1: expl(1)})
 
     assert [p.kind for p in problems[1]] == ["added"]
+
+
+def test_mentioned_slides_reads_english_and_hebrew():
+    e = expl(2, "As on slide 3 and slides 5, 6. ראו שקף 9 ושקפים 10 ו-11.")
+    # 2 is the header line's own number; mentioned_content always excludes the slide itself
+    assert mentioned_slides(e) - {2} == {3, 5, 6, 9, 10, 11}
+
+
+def test_judge_gets_mentioned_slides_it_would_not_otherwise_see():
+    slides = {i: Slide(index=i, image_path=f"p{i}.png", raw_text=f"text {i}") for i in (2, 3, 5)}
+    deck = DECK.model_copy(update={"depends_on": {2: [3]}})
+    e = expl(2, "As on slide 3 and slides 5, 6.")
+
+    parts = mentioned_content(slides[2], e, deck, slides)
+
+    # 3 is a depends_on slide (already shown), 6 does not exist: only 5 is added
+    assert parts == [
+        "--- Slide 5 (mentioned by the explanation) ---\ntext 5",
+        SmallImage(Path("p5.png"), 768),
+    ]
