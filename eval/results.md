@@ -58,8 +58,20 @@ Errors are contradiction + wrong. Additions are counted apart, because they are 
 
 Judge cost: $1.28 per run (3 systems).
 
+### Introduction to ML (11 slides), judge with the `fine` fix
+
+| System | Words | Judge errors | Checked errors | Correct additions | Additions / 100 words |
+|---|---|---|---|---|---|
+| baseline | 1629 | 2 | **1** (slide 11: wrong co-author) | 14 | 0.86 |
+| no_critic | 4593 | 1 | **1** (slide 5: "each tick is 100x", true for one of the two plots) | 28 | 0.61 |
+| full | 4600 | 1 | **1** (the same slide 5 claim; the Critic missed it) | 28 | 0.61 |
+
+Judge cost: $0.55. Judge precision after the fix: 4 of 5 errors real (80%), up from 3 of 19 (15%).
+The one false error comes from the judge's context: it sees only the `depends_on` slides, so the
+baseline's correct reference to slide 3 (it saw the whole deck) looked unsupported.
+
 ### Findings
-- **All three systems are nearly error-free on a hard deck:** 0-2 real errors in 36 slides.
+- **All three systems are nearly error-free on a hard deck:** 0-2 real errors in 36 slides. on a hard deck:** 0-2 real errors in 36 slides.
 - **The Critic had nothing to fix** (no_critic: 0 real errors). On this deck it added cost, not quality.
   Together with coverage, there is no measured benefit of the Critic yet.
 - **The extra length is correct teaching, not invention.** The multi-agent system adds
@@ -73,3 +85,4 @@ Judge cost: $1.28 per run (3 systems).
   - Run 2 still had self-cleared errors. Fix: `slide_shows` before `kind`, and a `fine` kind
     that the code drops.
 - An LLM judge needs a manual check of its errors before its numbers are reported.
+- **Across both decks, the Critic caught no real error** (ML slide 5 passed it; Planning had none to catch).
