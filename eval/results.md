@@ -40,7 +40,36 @@ Judge cost: $0.003 (ML) and $0.012 (Planning).
 
 The judge is Sonnet 5.5, which is neither the explainer (Opus) nor the Critic (Haiku).
 It sees exactly what the explainer saw: text, step images, the map and the depends_on slides.
-It lists contradicted and unsupported claims.
-Scores: the share of clean slides, and problems per 100 words (so length is not rewarded or punished).
+It lists claims of three kinds:
+- **contradiction**: disagrees with the slide
+- **wrong**: not on the slide, and false
+- **added**: not on the slide, but correct background
 
-Not run yet.
+Errors are contradiction + wrong. Additions are counted apart, because they are correct teaching.
+"Checked" is my reading of every error the judge reported, against the slide images.
+
+### Planning: Delete-Relaxation (36 slides)
+
+| System | Words | Judge errors | Checked errors | Correct additions | Additions / 100 words |
+|---|---|---|---|---|---|
+| baseline | 5192 | 3 | **1-2** (slide 34; slide 13 borderline) | 35 | 0.67 |
+| no_critic | 14646 | 4 | **0** | 86 | 0.59 |
+| full | 14665 | 12 | **1** (slide 20) | 87 | 0.59 |
+
+Judge cost: $1.28 per run (3 systems).
+
+### Findings
+- **All three systems are nearly error-free on a hard deck:** 0-2 real errors in 36 slides.
+- **The Critic had nothing to fix** (no_critic: 0 real errors). On this deck it added cost, not quality.
+  Together with coverage, there is no measured benefit of the Critic yet.
+- **The extra length is correct teaching, not invention.** The multi-agent system adds
+  ~2.5x more correct background (86 vs 35) at the same rate per 100 words.
+  The ~2.9x cost buys depth, not accuracy.
+- **The raw judge is unreliable on errors: about 15% precision** (3 real of 19 reported).
+  Most false errors were on the walkthrough slides (14-15 images each). The judge listed a
+  claim as an error and cleared it in the same entry ("matches, no error").
+  - Run 1 (no thinking) also counted correct background as errors. Fix: thinking + the
+    `added` kind.
+  - Run 2 still had self-cleared errors. Fix: `slide_shows` before `kind`, and a `fine` kind
+    that the code drops.
+- An LLM judge needs a manual check of its errors before its numbers are reported.

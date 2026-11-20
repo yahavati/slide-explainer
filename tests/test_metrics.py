@@ -138,3 +138,14 @@ def test_faithfulness_scores_count_errors_apart_from_additions():
     assert s["errors_per_100_words"] == 100 * 2 / n
     assert s["added_per_100_words"] == 100 * 2 / n
     assert (s["contradictions"], s["wrong"], s["added"], s["words"]) == (1, 1, 2, n)
+
+
+def test_claims_the_judge_cleared_are_dropped():
+    slide = Slide(index=1, image_path="p1.png", raw_text="hmax = 4")
+    cleared = {"claim": "hmax = 4", "slide_shows": "hmax = 4", "kind": "fine"}
+    added = {"claim": "h is a guess", "slide_shows": "not on the slide", "kind": "added"}
+    provider = FaithProvider([cleared, added])
+
+    problems = faithfulness(LLMClient(CostTracker(), provider), [slide], DECK, {1: expl(1)})
+
+    assert [p.kind for p in problems[1]] == ["added"]

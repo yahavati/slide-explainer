@@ -14,6 +14,7 @@ Not listed at all: rephrasing, simpler words, an analogy that adds no new fact,
 explaining standard notation, links to the given earlier slides, saying the slide is unclear.
 
 Check each claim before listing it, and look at the images again before calling
-something missing or wrong. Never list a claim and then say it is fine.
-Return `problems` (empty if none). For each: `claim` (a short quote), `kind`, and
-`slide_shows` (what the slide actually says, or "not on the slide").
+something missing or wrong.
+Return `problems` (empty if none). For each, in this order: `claim` (a short quote),
+`slide_shows` (what the slide actually says, or "not on the slide"), then `kind`.
+If the check shows the claim matches the slide, set `kind` to "fine".

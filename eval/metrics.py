@@ -40,8 +40,9 @@ class CoverageJudgment(BaseModel):
 
 class Problem(BaseModel):
     claim: str  # a short quote from the explanation
-    kind: Literal["contradiction", "wrong", "added"]  # added = correct, not on the slide
-    slide_shows: str  # what the slide actually says, or "not on the slide"
+    slide_shows: str  # what the slide says; written BEFORE kind, so the verdict follows the check
+    # added = correct, not on the slide; fine = no problem after checking (dropped in code)
+    kind: Literal["contradiction", "wrong", "added", "fine"]
 
 
 class FaithfulnessJudgment(BaseModel):
@@ -133,7 +134,8 @@ def judge_faithfulness(
     result = client.structured(
         "judge_faithfulness", FAITHFULNESS_PROMPT, content, FaithfulnessJudgment
     )
-    return result.problems
+    # the judge often lists a claim and then clears it; "fine" lets it say so, and is dropped
+    return [p for p in result.problems if p.kind != "fine"]
 
 
 def faithfulness(
