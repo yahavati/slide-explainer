@@ -40,7 +40,7 @@ class CoverageJudgment(BaseModel):
 
 class Problem(BaseModel):
     claim: str  # a short quote from the explanation
-    kind: Literal["contradiction", "unsupported"]
+    kind: Literal["contradiction", "wrong", "added"]  # added = correct, not on the slide
     slide_shows: str  # what the slide actually says, or "not on the slide"
 
 
@@ -160,17 +160,28 @@ def words(explanation: SlideExplanation) -> int:
     return len(" ".join(explanation_lines(explanation)).split())
 
 
+ERRORS = {"contradiction", "wrong"}  # "added" is correct background, counted apart
+
+
 def faithfulness_scores(
     problems: dict[int, list[Problem]], explanations: dict[int, SlideExplanation]
 ) -> dict:
     """Per 100 words, so a longer explanation is neither rewarded nor punished for length."""
     total_words = sum(words(explanations[i]) for i in problems)
     flat = [p for ps in problems.values() for p in ps]
+    errors = [p for p in flat if p.kind in ERRORS]
+
+    def per_100(n: int) -> float:
+        return 100 * n / total_words if total_words else 0.0
+
     return {
-        "clean_slides": sum(not ps for ps in problems.values()) / len(problems),
-        "per_100_words": 100 * len(flat) / total_words if total_words else 0.0,
+        "error_free_slides": sum(not any(p.kind in ERRORS for p in ps) for ps in problems.values())
+        / len(problems),
+        "errors_per_100_words": per_100(len(errors)),
+        "added_per_100_words": per_100(len(flat) - len(errors)),
         "contradictions": sum(p.kind == "contradiction" for p in flat),
-        "unsupported": sum(p.kind == "unsupported" for p in flat),
+        "wrong": sum(p.kind == "wrong" for p in flat),
+        "added": len(flat) - len(errors),
         "words": total_words,
     }
 
@@ -190,9 +201,10 @@ def run_faithfulness(client: LLMClient, out_dir: Path) -> dict:
         detail = {i: [p.model_dump() for p in ps] for i, ps in problems.items() if ps}
         report[system] = {**s, "problems": detail}
         print(
-            f"{system}: clean slides {s['clean_slides']:.0%} | "
-            f"{s['per_100_words']:.2f} problems / 100 words | "
-            f"contradictions {s['contradictions']}, unsupported {s['unsupported']} | "
+            f"{system}: error-free slides {s['error_free_slides']:.0%} | "
+            f"errors / 100 words {s['errors_per_100_words']:.2f} "
+            f"(contradictions {s['contradictions']}, wrong {s['wrong']}) | "
+            f"added / 100 words {s['added_per_100_words']:.2f} ({s['added']}) | "
             f"{s['words']} words"
         )
     return report

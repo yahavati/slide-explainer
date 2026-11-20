@@ -120,14 +120,21 @@ def test_slides_without_an_explanation_are_not_judged():
     assert problems == {2: []} and len(provider.calls) == 1
 
 
-def test_faithfulness_scores_are_per_100_words():
-    bad = Problem(claim="x", kind="unsupported", slide_shows="not on the slide")
-    wrong = Problem(claim="y", kind="contradiction", slide_shows="z")
-    explanations = {1: expl(1, " ".join(["w"] * 50)), 2: expl(2, " ".join(["w"] * 50))}
-    n = words(explanations[1]) + words(explanations[2])  # includes the titles
+def test_faithfulness_scores_count_errors_apart_from_additions():
+    def problem(kind: str) -> Problem:
+        return Problem(claim="x", kind=kind, slide_shows="not on the slide")
 
-    s = faithfulness_scores({1: [bad, wrong], 2: []}, explanations)
+    explanations = {i: expl(i, " ".join(["w"] * 50)) for i in (1, 2, 3)}
+    n = sum(words(e) for e in explanations.values())  # includes the titles
+    problems = {
+        1: [problem("contradiction"), problem("added")],
+        2: [problem("added")],  # only correct background: still error-free
+        3: [problem("wrong")],
+    }
 
-    assert s["clean_slides"] == 0.5
-    assert s["per_100_words"] == 100 * 2 / n
-    assert (s["contradictions"], s["unsupported"], s["words"]) == (1, 1, n)
+    s = faithfulness_scores(problems, explanations)
+
+    assert s["error_free_slides"] == 1 / 3
+    assert s["errors_per_100_words"] == 100 * 2 / n
+    assert s["added_per_100_words"] == 100 * 2 / n
+    assert (s["contradictions"], s["wrong"], s["added"], s["words"]) == (1, 1, 2, n)

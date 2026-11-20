@@ -41,7 +41,8 @@ AGENT_MODELS: dict[str, ModelConfig] = {
     "critic": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=4000),
     # Evaluation (eval/): judges, not part of the product
     "judge_coverage": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=2000),
-    "judge_faithfulness": ModelConfig(JUDGE_MODEL, max_tokens=8000),
+    # thinking: without a scratchpad, the judge listed claims and then retracted them in place
+    "judge_faithfulness": ModelConfig(JUDGE_MODEL, max_tokens=16000, thinking=True),
     # thinking: without a scratchpad, Haiku drafted and word-counted inside the transition text
     # one call writes a whole section's transitions (up to ~8), so a higher output cap
     "transition": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=8000, thinking=True),
