@@ -1,9 +1,47 @@
-# Evaluation results (Week 4, in progress)
+# Evaluation results (Week 4)
 
 Systems:
 - **baseline**: one Opus call for the whole deck
 - **no_critic**: the multi-agent first pass (before the Critic)
 - **full**: the multi-agent system with the Critic and the retry loop
+
+## Summary (2 decks: Introduction to ML, 11 slides; Planning, 36 slides)
+
+| Metric | baseline | no_critic | full |
+|---|---|---|---|
+| Coverage of key points (checked) | 94% / 100% | 100% / 100% | 100% / 100% |
+| Real errors (checked) | 1 / 1-2 | 1 / 0 | 1 / 1 |
+| Correct additions (background) | 14 / 35 | 28 / 86 | 28 / 87 |
+| Words per slide | 148 / 144 | 418 / 407 | 418 / 407 |
+| Cost per slide | $0.026 / $0.019 | — | $0.062 / $0.055 |
+| Cost per deck | $0.29 / $0.68 | — | $0.69 / $1.97 (2.4x / 2.9x) |
+| Latency (one deck) | 72 s / 169 s | — | not saved* |
+
+Values are ML / Planning. Words count everything the student reads (explanation, key points, terms).
+no_critic has no cost of its own: it is the full run without the Critic step.
+
+**Where the multi-agent cost goes (Planning):** explainers 76%, Critic 10%
+($0.03 for 40 checks + $0.17 for 4 rewrites), everything else 14%.
+
+**Critic retry rate:** 2 of 11 first drafts rejected (ML), 4 of 36 (Planning).
+Every rejected slide passed after one rewrite. No rewrite changed coverage or fixed a real
+error the judge found; the one real error in ML (slide 5) passed the Critic.
+
+\* The pipeline's wall time was printed, not saved. On a similar 33-slide deck it was 130 s:
+parallel explainers keep it in the same range as the single baseline call.
+
+### Conclusions
+1. **Accuracy is the same.** All systems cover ~100% of the key points and make 0-2 real
+   errors per deck.
+2. **The multi-agent system buys depth:** ~2.8x more text, mostly correct background
+   (2-2.5x more additions), for 2.4-2.9x the cost.
+3. **The Critic shows no measured benefit** on these decks: 10-13% of the cost, no
+   coverage gain, no real error caught. Next to try: a stronger critic model, or
+   dropping the Critic for text slides.
+4. **An LLM judge must be checked by hand.** The faithfulness judge started at 15% precision
+   and reached 80% after three prompt and schema fixes.
+5. **Limits:** only 2 decks, both in English (no Hebrew deck evaluated), and one person
+   wrote the key points.
 
 ## Coverage of hand-written key points
 
