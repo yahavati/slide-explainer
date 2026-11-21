@@ -20,6 +20,8 @@ PRICES: dict[str, Price] = {
     "claude-sonnet-5-5": Price(input=2.00, output=10.00, cache_read=0.20),
     # cache_read for Haiku 5.5 is assumed (10% of input); not confirmed in the price table
     "claude-haiku-5-5": Price(input=0.10, output=0.50, cache_read=0.01),
+    # OpenAI embeddings (RAG): input only, no output tokens
+    "text-embedding-3-small": Price(input=0.02, output=0.0, cache_read=0.0),
 }
 HAIKU_LONG_PROMPT = 100_000  # above this many prompt tokens, Haiku 5.5 uses the higher price
 HAIKU_LONG_PRICE = Price(input=0.50, output=2.50, cache_read=0.05)

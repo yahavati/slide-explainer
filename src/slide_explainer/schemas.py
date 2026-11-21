@@ -93,6 +93,18 @@ class Quiz(BaseModel):
     questions: list[QuizQuestion]
 
 
+class Chunk(BaseModel):
+    """One approved slide in the vector store: slide text + explanation, with map metadata."""
+
+    id: str  # "<deck>:<slide>"
+    deck: str  # one store holds many decks; queries filter by deck
+    slide_index: int
+    section: str
+    role: SlideRole
+    concepts: list[str]
+    text: str
+
+
 class BaselineResult(BaseModel):
     """Output of the single-call baseline; uses the same parts as the multi-agent system."""
 
