@@ -85,10 +85,10 @@ Example endpoints: `POST /upload-url`, `GET /jobs/{id}`, `POST /ask`.
 A CDN: copies the website to servers around the world so it loads fast, and adds HTTPS.
 
 **Static frontend**
-A website made of plain HTML, CSS and JavaScript files, with no server of its own.
-It lives in S3 and talks to the backend through API Gateway.
-Streamlit cannot run on Lambda (it needs a server that stays connected), so in production
-the UI is a static page. Streamlit remains for local development.
+Our Angular + TypeScript app. `ng build` turns it into plain HTML, CSS and JavaScript
+files with no server of its own. It lives in S3 and talks to the backend through
+API Gateway. Locally the same app talks to a small FastAPI server with the same endpoints.
+Streamlit is not used: it needs a server that stays connected, so it cannot run on Lambda.
 
 **Presigned URL**
 A temporary, secure link that lets the browser upload a file straight to S3,
@@ -163,7 +163,7 @@ Browser ──6. asks a question──► API Gateway ──► Lambda "qa" ─�
 4. S3 buckets, DynamoDB table, S3 Vectors index, Parameter Store key
 5. Lambdas + IAM roles + S3 trigger
 6. API Gateway endpoints
-7. Static frontend on S3 + CloudFront
+7. Angular build (static files) on S3 + CloudFront
 8. Write it all as Infrastructure as Code in `infra/`
 9. End-to-end test with a small deck, then a full deck
 
