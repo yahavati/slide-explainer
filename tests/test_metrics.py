@@ -4,6 +4,7 @@ from pathlib import Path
 from eval.metrics import (
     COVERAGE_PROMPT,
     FAITHFULNESS_PROMPT,
+    JUDGE_MODEL,
     Problem,
     faithfulness,
     faithfulness_scores,
@@ -14,7 +15,7 @@ from eval.metrics import (
     score,
     words,
 )
-from slide_explainer.config import CHEAP_MODEL, JUDGE_MODEL
+from slide_explainer.config import CHEAP_MODEL
 from slide_explainer.llm.client import LLMClient, LLMResponse, SmallImage
 from slide_explainer.llm.cost import CostTracker, Usage
 from slide_explainer.schemas import BaselineResult, DeckMap, Section, Slide, SlideExplanation

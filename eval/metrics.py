@@ -18,11 +18,30 @@ from pydantic import BaseModel
 
 from eval.key_points import DATA_DIR, read_key_points
 from slide_explainer.agents import critic
-from slide_explainer.config import MAPPER_IMAGE_MAX_EDGE, MAX_CONCURRENCY, OUTPUT_DIR
+from slide_explainer.config import (
+    AGENT_MODELS,
+    CHEAP_MODEL,
+    MAPPER_IMAGE_MAX_EDGE,
+    MAX_CONCURRENCY,
+    OUTPUT_DIR,
+    ModelConfig,
+)
 from slide_explainer.export import explanation_lines
 from slide_explainer.llm.client import Content, LLMClient, SmallImage
 from slide_explainer.llm.cost import CostTracker
 from slide_explainer.schemas import BaselineResult, DeckMap, Slide, SlideExplanation
+
+# Judges live here, not in the product's config. Neither the explainer (Opus) nor the
+# critic (Haiku) judges faithfulness, so no model grades its own work.
+JUDGE_MODEL = "claude-sonnet-5-5"  # $2 / $10 per 1M tokens
+JUDGES = {
+    "judge_coverage": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=2000),
+    # thinking: without a scratchpad, the judge listed claims and then retracted them in place
+    "judge_faithfulness": ModelConfig(JUDGE_MODEL, max_tokens=16000, thinking=True),
+}
+# LLMClient finds an agent's settings by name in AGENT_MODELS; the judges are added only
+# when the eval is loaded, so the product never sees them.
+AGENT_MODELS.update(JUDGES)
 
 PROMPTS = Path(__file__).parent / "prompts"
 COVERAGE_PROMPT = (PROMPTS / "coverage_judge.md").read_text(encoding="utf-8")
