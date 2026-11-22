@@ -1,0 +1,120 @@
+"""Local web API for the Angular app (week 6). Run it with: uv run slide-api
+
+Endpoints (production has the same ones, behind API Gateway + Lambda):
+  POST /upload                       upload a PDF, start the pipeline in the background
+  GET  /jobs/{job_id}                status, stage, progress and cost so far
+  GET  /jobs/{job_id}/deck           everything the presentation needs, in one JSON
+  GET  /jobs/{job_id}/files/{path}   one output file, e.g. pages/page_001.png
+Interactive docs (try every endpoint in the browser): http://localhost:8000/docs
+"""
+
+import json
+import logging
+import re
+import uuid
+from pathlib import Path
+
+from fastapi import BackgroundTasks, FastAPI, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+
+from slide_explainer.config import OUTPUT_DIR
+from slide_explainer.graph import run_pipeline, save_results
+from slide_explainer.jobs import JobStatus, JobStore, ProgressTracker
+from slide_explainer.llm.client import LLMClient
+
+log = logging.getLogger(__name__)
+
+ANGULAR_DEV = "http://localhost:4200"  # the Angular dev server (ng serve)
+JOB_ID = re.compile(r"^[0-9a-f]{32}$")  # uuid4().hex
+
+
+def web_path(path: str) -> str:
+    """A saved image path (a Windows disk path) -> a path the browser can ask for."""
+    return "pages/" + path.replace("\\", "/").rsplit("/", 1)[-1]
+
+
+def create_app(root: Path, pipeline=run_pipeline) -> FastAPI:
+    """root: where job folders go. pipeline: replaced by a fake in tests (no API cost)."""
+    app = FastAPI(title="Slide Explainer")
+    store = JobStore(root)
+    # The browser blocks a page from calling a different address unless the server allows it.
+    app.add_middleware(
+        CORSMiddleware, allow_origins=[ANGULAR_DEV], allow_methods=["*"], allow_headers=["*"]
+    )
+
+    def job_folder(job_id: str) -> Path:
+        if not JOB_ID.match(job_id) or store.load(job_id) is None:
+            raise HTTPException(404, "No such job")
+        return root / job_id
+
+    def run_job(job: JobStatus, pdf: Path) -> None:
+        tracker = ProgressTracker(store, job)
+        try:
+            state = pipeline(pdf, pdf.parent, LLMClient(tracker), on_stage=tracker.set_stage)
+            save_results(state, pdf.parent, tracker)
+            job.status, job.stage = "done", "done"
+        except Exception as error:  # the page must learn about it, not wait forever
+            log.exception("job %s failed", job.job_id)
+            job.status, job.error = "failed", str(error)
+        tracker.update()
+
+    @app.post("/upload")
+    def upload(file: UploadFile, background: BackgroundTasks) -> JobStatus:
+        if not (file.filename or "").lower().endswith(".pdf"):
+            raise HTTPException(400, "Please upload a PDF file")
+        job = JobStatus(job_id=uuid.uuid4().hex, status="processing")
+        store.save(job)  # creates the job folder
+        pdf = root / job.job_id / "input.pdf"
+        pdf.write_bytes(file.file.read())
+        background.add_task(run_job, job, pdf)  # runs after this response is sent
+        return job
+
+    @app.get("/jobs/{job_id}")
+    def status(job_id: str) -> JobStatus:
+        job_folder(job_id)  # 404 if unknown
+        return store.load(job_id)
+
+    @app.get("/jobs/{job_id}/deck")
+    def deck(job_id: str) -> dict:
+        folder = job_folder(job_id)
+        if store.load(job_id).status != "done":
+            raise HTTPException(409, "The job is not done yet")
+
+        def read(name: str):
+            return json.loads((folder / name).read_text(encoding="utf-8"))
+
+        slides = read("slides.json")
+        for s in slides:
+            s["image_path"] = web_path(s["image_path"])
+            s["step_image_paths"] = [web_path(p) for p in s["step_image_paths"]]
+        return {
+            "deck_map": read("deck_map.json"),
+            "slides": slides,
+            "explanations": read("explanations.json"),
+            "transitions": read("transitions.json"),
+            "summary": (folder / "summary.md").read_text(encoding="utf-8"),
+            "quiz": read("quiz.json"),
+        }
+
+    @app.get("/jobs/{job_id}/files/{path:path}")
+    def file(job_id: str, path: str) -> FileResponse:
+        folder = job_folder(job_id).resolve()
+        target = (folder / path).resolve()
+        # Without this check, "files/../../.env" could read the API key.
+        if not target.is_relative_to(folder) or not target.is_file():
+            raise HTTPException(404, "No such file")
+        return FileResponse(target)
+
+    return app
+
+
+def main() -> None:
+    import uvicorn  # the server program that runs the app
+
+    logging.basicConfig(level=logging.INFO)
+    uvicorn.run(create_app(OUTPUT_DIR / "jobs"), host="127.0.0.1", port=8000)
+
+
+if __name__ == "__main__":
+    main()

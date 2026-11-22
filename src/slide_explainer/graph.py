@@ -5,6 +5,7 @@ extract -> map -> route -> explain (parallel) -> critic <-> revise (retry loop)
 import argparse
 import logging
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from langgraph.graph import END, START, StateGraph
@@ -40,8 +41,22 @@ def after_critic(state: DeckState) -> str:
     return "revise" if slides_to_retry(state) else "transitions"
 
 
-def build_graph(client: LLMClient, out_dir: Path):
-    """Connect the existing agents into a graph. Nodes see client and out_dir from here."""
+OnStage = Callable[[str, DeckState], None]  # (stage starting now, state so far)
+
+
+def build_graph(client: LLMClient, out_dir: Path, on_stage: OnStage | None = None):
+    """Connect the existing agents into a graph. Nodes see client and out_dir from here.
+
+    on_stage (optional) is called as each node starts: the API uses it to show progress.
+    """
+
+    def step(name: str, node: Callable[[DeckState], dict]) -> Callable[[DeckState], dict]:
+        def run(state: DeckState) -> dict:
+            if on_stage:
+                on_stage(name, state)
+            return node(state)
+
+        return run
 
     def extract_node(state: DeckState) -> dict:
         return {"slides": extract_pdf(state.pdf_path, out_dir)}
@@ -101,15 +116,15 @@ def build_graph(client: LLMClient, out_dir: Path):
         return {"quiz": quiz, "cost_usd": client.tracker.total_usd}
 
     graph = StateGraph(DeckState)
-    graph.add_node("extract", extract_node)
-    graph.add_node("map", map_node)
-    graph.add_node("route", route_node)
-    graph.add_node("explain", explain_node)
-    graph.add_node("critic", critic_node)
-    graph.add_node("revise", revise_node)
-    graph.add_node("transitions", transitions_node)
-    graph.add_node("summarize", summarize_node)
-    graph.add_node("quiz", quiz_node)
+    graph.add_node("extract", step("extract", extract_node))
+    graph.add_node("map", step("map", map_node))
+    graph.add_node("route", step("route", route_node))
+    graph.add_node("explain", step("explain", explain_node))
+    graph.add_node("critic", step("critic", critic_node))
+    graph.add_node("revise", step("revise", revise_node))
+    graph.add_node("transitions", step("transitions", transitions_node))
+    graph.add_node("summarize", step("summarize", summarize_node))
+    graph.add_node("quiz", step("quiz", quiz_node))
     graph.add_edge(START, "extract")
     graph.add_edge("extract", "map")
     graph.add_edge("map", "route")
@@ -123,9 +138,28 @@ def build_graph(client: LLMClient, out_dir: Path):
     return graph.compile()
 
 
-def run_pipeline(pdf_path: str | Path, out_dir: Path, client: LLMClient) -> DeckState:
-    result = build_graph(client, out_dir).invoke({"pdf_path": str(pdf_path)})
+def run_pipeline(
+    pdf_path: str | Path, out_dir: Path, client: LLMClient, on_stage: OnStage | None = None
+) -> DeckState:
+    result = build_graph(client, out_dir, on_stage).invoke({"pdf_path": str(pdf_path)})
     return DeckState.model_validate(result)  # invoke returns a plain dict
+
+
+def save_results(state: DeckState, out_dir: Path, tracker: CostTracker) -> None:
+    """Write every output file of a finished run (used by the CLI and the API)."""
+    save_slides(state.slides, out_dir)
+    save_routes(state.routes, out_dir)
+    save_reviews(state.reviews, out_dir)
+    save_review_history(state.review_history, out_dir)
+    save_explanations(state.explanations, out_dir)
+    save_explanations(state.first_pass, out_dir, name="explanations_first_pass")
+    save_transitions(state.transitions, out_dir)
+    n_slides = len(state.slides)
+    lecture = lecture_markdown(state.deck_map, state.explanations, state.transitions, n_slides)
+    (out_dir / "lecture.md").write_text(lecture, encoding="utf-8")
+    (out_dir / "summary.md").write_text(state.summary or "", encoding="utf-8")
+    save_quiz(state.quiz, out_dir)  # quiz.json + quiz.md
+    tracker.save(out_dir / "pipeline_cost.json")
 
 
 def main() -> None:
@@ -142,20 +176,8 @@ def main() -> None:
     start = time.perf_counter()
     state = run_pipeline(args.pdf, out_dir, LLMClient(tracker))
     seconds = time.perf_counter() - start
-
-    save_slides(state.slides, out_dir)
-    save_routes(state.routes, out_dir)
-    save_reviews(state.reviews, out_dir)
-    save_review_history(state.review_history, out_dir)
-    md_path = save_explanations(state.explanations, out_dir)
-    save_explanations(state.first_pass, out_dir, name="explanations_first_pass")
-    save_transitions(state.transitions, out_dir)
+    save_results(state, out_dir, tracker)
     n_slides = len(state.slides)
-    lecture = lecture_markdown(state.deck_map, state.explanations, state.transitions, n_slides)
-    (out_dir / "lecture.md").write_text(lecture, encoding="utf-8")
-    (out_dir / "summary.md").write_text(state.summary or "", encoding="utf-8")
-    save_quiz(state.quiz, out_dir)  # quiz.json + quiz.md
-    tracker.save(out_dir / "pipeline_cost.json")
 
     failed = sorted({s.index for s in state.slides} - set(state.explanations))
     status = f", failed: {failed}" if failed else ""
@@ -170,7 +192,7 @@ def main() -> None:
         f"transitions: {len(state.transitions)}/{n_slides + 1}"
     )  # intro + one per slide 2..n + outro
     print(f"quiz: {len(state.quiz)} questions")
-    print(f"cost ${state.cost_usd:.3f} | {seconds:.0f}s | -> {md_path.parent}")
+    print(f"cost ${state.cost_usd:.3f} | {seconds:.0f}s | -> {out_dir}")
 
 
 if __name__ == "__main__":

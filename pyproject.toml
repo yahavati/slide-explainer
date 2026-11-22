@@ -7,14 +7,16 @@ requires-python = ">=3.11"
 dependencies = [
     "anthropic>=1.0",
     "chromadb>=1.5.9",
+    "fastapi>=0.115",
     "langgraph>=1.2.19",
     "openai>=3.57.0",
     "pillow>=10.0",
     "pydantic>=2.7",
     "pymupdf>=1.24",
     "python-dotenv>=1.0",
+    "python-multipart>=0.0.9",
+    "uvicorn>=0.30",
 ]
-# Added in later weeks: chromadb (week 5), fastapi (week 6).
 
 [project.scripts]
 slide-baseline = "slide_explainer.baseline:main"
@@ -26,10 +28,12 @@ slide-route = "slide_explainer.agents.router:main"
 slide-critic = "slide_explainer.agents.critic:main"
 slide-transitions = "slide_explainer.agents.transitions:main"
 slide-quiz = "slide_explainer.agents.quiz:main"
-slide-run ="slide_explainer.graph:main"
+slide-run = "slide_explainer.graph:main"
+slide-api = "slide_explainer.api:main"
 
 [dependency-groups]
 dev = [
+    "httpx>=0.28.1",
     "pytest>=8.0",
     "ruff>=0.6",
 ]
