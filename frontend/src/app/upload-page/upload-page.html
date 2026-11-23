@@ -1,0 +1,38 @@
+<main class="card">
+  <h1>Slide Explainer</h1>
+  <p class="intro">
+    Upload a lecture PDF. Every slide gets an explanation beside it, plus a summary and a
+    quiz.
+  </p>
+
+  @if (!job()) {
+    <label
+      class="drop"
+      [class.has-file]="file()"
+      (dragover)="$event.preventDefault()"
+      (drop)="$event.preventDefault(); pick($event.dataTransfer?.files ?? null)"
+    >
+      <input type="file" accept=".pdf" hidden (change)="pick($any($event.target).files)" />
+      {{ file()?.name ?? 'Drop a PDF here, or click to choose' }}
+    </label>
+    <button class="primary" (click)="start()" [disabled]="!file()">Explain</button>
+  } @else {
+    @let j = job()!;
+    <p class="stage">{{ stageLabel() }}</p>
+    @if (j.total) {
+      <progress [value]="j.done" [max]="j.total"></progress>
+      <p class="muted">{{ j.done }} / {{ j.total }} slides explained</p>
+    }
+    <p class="muted">Cost so far: {{ j.cost_usd | currency }}</p>
+    @if (j.status === 'done') {
+      <p class="ok">Done! The presentation screen comes in the next step.</p>
+    }
+    @if (j.status === 'failed') {
+      <p class="err">Failed: {{ j.error }}</p>
+    }
+  }
+
+  @if (error()) {
+    <p class="err">{{ error() }}</p>
+  }
+</main>
