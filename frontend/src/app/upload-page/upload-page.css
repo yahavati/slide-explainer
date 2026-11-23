@@ -1,0 +1,75 @@
+.card {
+  max-width: 560px;
+  margin: 10vh auto;
+  padding: 32px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  text-align: center;
+}
+
+h1 {
+  margin: 0 0 8px;
+}
+
+.intro,
+.muted {
+  color: var(--muted);
+}
+
+.drop {
+  display: block;
+  margin: 24px 0 16px;
+  padding: 40px 16px;
+  border: 2px dashed var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.drop:hover,
+.drop.has-file {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.primary {
+  padding: 10px 32px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 500;
+}
+
+.primary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.stage {
+  margin-top: 24px;
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--accent);
+}
+
+.ok {
+  color: var(--ok);
+}
+
+.err {
+  color: var(--err);
+}
+
+@media (max-width: 600px) {
+  .card {
+    margin: 16px;
+    padding: 20px;
+  }
+}

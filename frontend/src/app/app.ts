@@ -1,12 +1,11 @@
-import { Component, signal } from '@angular/core';
+import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
+/** The root component: shows whichever screen the current URL points to (app.routes.ts). */
 @Component({
-  imports: [RouterOutlet],
   selector: 'app-root',
+  imports: [RouterOutlet],
+  template: `<router-outlet />`,
   styleUrl: './app.css',
-  templateUrl: './app.html',
 })
-export class App {
-  protected readonly title = signal('slide-explainer-ui');
-}
+export class App {}
