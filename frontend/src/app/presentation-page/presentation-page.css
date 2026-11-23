@@ -1,0 +1,143 @@
+/* The page fills the window: top bar, slide + panel in the middle, nav bar at the bottom. */
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh; /* phones: the visible height, without the browser's toolbars */
+}
+
+.center {
+  margin: 20vh auto;
+  text-align: center;
+}
+
+.err {
+  color: var(--err);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.home {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.deck-title {
+  flex: 1; /* takes the free space, pushing the section name to the end */
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.section {
+  color: var(--muted);
+}
+
+/* Slide 60%, explanation 40%; each part scrolls on its own. */
+.stage {
+  flex: 1;
+  min-height: 0; /* lets the children scroll instead of growing the page */
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+}
+
+.slide {
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+
+.slide img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain; /* the whole slide fits, never cropped */
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff; /* slides are drawn on white, also in dark mode */
+}
+
+.panel {
+  overflow-y: auto;
+  padding: 24px;
+  background: var(--surface);
+  border-inline-start: 1px solid var(--border);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 20px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+.nav button {
+  padding: 8px 18px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.nav button:not(:disabled):hover {
+  border-color: var(--accent);
+}
+
+.nav button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+progress {
+  flex: 1;
+  height: 8px;
+  accent-color: var(--accent);
+}
+
+.count {
+  min-width: 64px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* Phone / narrow window: slide on top, explanation below, the whole page scrolls. */
+@media (max-width: 800px) {
+  :host {
+    height: auto;
+  }
+
+  .stage {
+    grid-template-columns: 1fr;
+  }
+
+  .slide {
+    padding: 12px;
+  }
+
+  .panel {
+    overflow: visible;
+    border-inline-start: none;
+    border-top: 1px solid var(--border);
+  }
+
+  .section {
+    display: none;
+  }
+
+  .nav {
+    position: sticky;
+    bottom: 0;
+  }
+}

@@ -1,0 +1,55 @@
+import { TestBed } from '@angular/core/testing';
+
+import { SlideExplanation, Transition } from '../models';
+import { ExplanationPanel } from './explanation-panel';
+
+const EXPLANATION: SlideExplanation = {
+  slide_index: 5,
+  title: 'hmax',
+  explanation: 'First paragraph.\n\nSecond paragraph.',
+  key_points: ['takes the max'],
+  terms: { hmax: 'max of costs' },
+};
+
+const RETURN: Transition = {
+  before_slide: 5,
+  kind: 'return',
+  text: 'Back to relaxation.',
+  closes_section: null,
+  opens_section: null,
+  return_to_slide: 2,
+};
+
+function render(explanation?: SlideExplanation, transition?: Transition) {
+  const fixture = TestBed.createComponent(ExplanationPanel);
+  fixture.componentRef.setInput('slideNumber', 5);
+  fixture.componentRef.setInput('explanation', explanation);
+  fixture.componentRef.setInput('transition', transition);
+  fixture.detectChanges();
+  return fixture;
+}
+
+describe('ExplanationPanel', () => {
+  it('shows title, paragraphs, key points and terms', () => {
+    const el: HTMLElement = render(EXPLANATION).nativeElement;
+
+    expect(el.querySelector('h2')?.textContent).toContain('hmax');
+    expect(el.querySelectorAll('p').length).toBe(2); // two paragraphs, no transition line
+    expect(el.querySelector('li')?.textContent).toBe('takes the max');
+    expect(el.querySelector('dt')?.textContent).toBe('hmax');
+  });
+
+  it('a return line emits the earlier slide number', () => {
+    const fixture = render(EXPLANATION, RETURN);
+    let target: number | undefined;
+    fixture.componentInstance.goTo.subscribe((n) => (target = n));
+
+    (fixture.nativeElement.querySelector('button.link') as HTMLButtonElement).click();
+
+    expect(target).toBe(2);
+  });
+
+  it('says so when the slide has no explanation', () => {
+    expect(render().nativeElement.textContent).toContain('no explanation');
+  });
+});

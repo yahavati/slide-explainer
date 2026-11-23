@@ -25,7 +25,8 @@
     }
     <p class="muted">Cost so far: {{ j.cost_usd | currency }}</p>
     @if (j.status === 'done') {
-      <p class="ok">Done! The presentation screen comes in the next step.</p>
+      <p class="ok">Done!</p>
+      <a class="primary" [routerLink]="['/deck', j.job_id, 'slide', 1]">Open presentation</a>
     }
     @if (j.status === 'failed') {
       <p class="err">Failed: {{ j.error }}</p>

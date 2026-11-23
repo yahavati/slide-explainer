@@ -1,6 +1,7 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { switchMap, takeWhile, timer } from 'rxjs';
 
 import { ApiService } from '../api.service';
@@ -26,7 +27,7 @@ const POLL_MS = 2000; // how often to ask the server for the job status
 /** Upload screen: choose a PDF, start the pipeline, watch its progress. */
 @Component({
   selector: 'app-upload-page',
-  imports: [CurrencyPipe],
+  imports: [CurrencyPipe, RouterLink],
   templateUrl: './upload-page.html',
   styleUrl: './upload-page.css',
 })

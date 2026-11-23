@@ -24,7 +24,12 @@ export class ApiService {
   }
 
   deck(jobId: string): Observable<Deck> {
-    return this.http.get<Deck>(`${API_BASE}/jobs/${jobId}/deck`);
+    return this.http.get<Deck>(this.deckUrl(jobId));
+  }
+
+  /** The deck's address, for httpResource (which loads a URL straight into a signal). */
+  deckUrl(jobId: string): string {
+    return `${API_BASE}/jobs/${jobId}/deck`;
   }
 
   /** Full URL of an output file, e.g. a slide image for <img [src]="...">. */

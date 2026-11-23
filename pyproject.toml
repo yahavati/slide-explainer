@@ -30,6 +30,7 @@ slide-transitions = "slide_explainer.agents.transitions:main"
 slide-quiz = "slide_explainer.agents.quiz:main"
 slide-run = "slide_explainer.graph:main"
 slide-api = "slide_explainer.api:main"
+slide-demo-job = "slide_explainer.jobs:main"
 
 [dependency-groups]
 dev = [

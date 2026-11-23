@@ -1,0 +1,27 @@
+import { Component, computed, input, output } from '@angular/core';
+
+import { SlideExplanation, Transition } from '../models';
+
+/** The text beside the slide: transition line, title, explanation, key points, terms. */
+@Component({
+  selector: 'app-explanation-panel',
+  templateUrl: './explanation-panel.html',
+  styleUrl: './explanation-panel.css',
+})
+export class ExplanationPanel {
+  // Inputs: values the parent (PresentationPage) gives this component.
+  readonly slideNumber = input.required<number>();
+  readonly explanation = input<SlideExplanation | undefined>();
+  readonly transition = input<Transition | undefined>();
+
+  // Output: a message to the parent, "go to this slide" (the parent knows how to navigate).
+  readonly goTo = output<number>();
+
+  /** The explanation split into paragraphs at blank lines. */
+  protected readonly paragraphs = computed(() =>
+    (this.explanation()?.explanation ?? '').split(/\n\s*\n/).filter((p) => p.trim()),
+  );
+
+  /** {"hmax": "..."} -> [["hmax", "..."]], like Python's dict.items(). */
+  protected readonly terms = computed(() => Object.entries(this.explanation()?.terms ?? {}));
+}

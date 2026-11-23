@@ -4,11 +4,16 @@ Locally each job is a job.json file in the job's folder (JobStore). In productio
 will implement the same two methods (save, load), and api.py / the handlers stay the same.
 """
 
+import argparse
+import json
+import shutil
+import uuid
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel
 
+from slide_explainer.config import OUTPUT_DIR
 from slide_explainer.llm.cost import CallRecord, CostTracker
 from slide_explainer.schemas import DeckState
 
@@ -66,3 +71,49 @@ class ProgressTracker(CostTracker):
             self.job.done = min(explained, self.job.total)
             self.job.cost_usd = self.total_usd
             self.store.save(self.job)
+
+
+# Files the presentation reads (GET /jobs/{id}/deck)
+DECK_FILES = (
+    "slides.json",
+    "deck_map.json",
+    "explanations.json",
+    "transitions.json",
+    "summary.md",
+    "quiz.json",
+)
+
+
+def import_output(src: Path, store: JobStore) -> JobStatus:
+    """Copy a finished slide-run output folder in as a 'done' job: test the UI with no new run."""
+    missing = [f for f in DECK_FILES if not (src / f).is_file()]
+    if missing:
+        raise FileNotFoundError(f"{src} is missing {', '.join(missing)}; run slide-run first")
+    job_id = uuid.uuid4().hex
+    shutil.copytree(src, store.root / job_id)
+    slides = json.loads((src / "slides.json").read_text(encoding="utf-8"))
+    cost_file = src / "pipeline_cost.json"
+    cost = 0.0
+    if cost_file.is_file():
+        cost = json.loads(cost_file.read_text(encoding="utf-8"))["total_usd"]
+    job = JobStatus(
+        job_id=job_id,
+        status="done",
+        stage="done",
+        done=len(slides),
+        total=len(slides),
+        cost_usd=cost,
+    )
+    store.save(job)
+    return job
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Turn an existing slide-run output folder into a job, to open it in the UI"
+    )
+    parser.add_argument("folder", help="e.g. outputs/Planning_Delete-Relaxation")
+    args = parser.parse_args()
+    job = import_output(Path(args.folder), JobStore(OUTPUT_DIR / "jobs"))
+    print(f"job {job.job_id}: {job.total} slides")
+    print(f"open http://localhost:4200/deck/{job.job_id}/slide/1")

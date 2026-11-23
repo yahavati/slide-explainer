@@ -1,0 +1,36 @@
+@if (deck.isLoading()) {
+  <p class="center">Loading the presentation…</p>
+} @else if (deck.error()) {
+  <p class="center err">
+    Could not load this deck. Is the server running (uv run slide-api)?
+    <a routerLink="/">Back to upload</a>
+  </p>
+} @else if (deck.value(); as d) {
+  <header class="bar">
+    <a routerLink="/" class="home">Slide Explainer</a>
+    <span class="deck-title">{{ d.deck_map.deck_title }}</span>
+    <span class="section">{{ section()?.title }}</span>
+  </header>
+
+  <main class="stage">
+    <figure class="slide">
+      @if (slide(); as s) {
+        <img [src]="imageUrl(s.image_path)" [alt]="'Slide ' + s.index" />
+      }
+    </figure>
+    <app-explanation-panel
+      class="panel"
+      [slideNumber]="n()"
+      [explanation]="explanation()"
+      [transition]="transition()"
+      (goTo)="go($event)"
+    />
+  </main>
+
+  <footer class="nav">
+    <button (click)="go(n() - 1)" [disabled]="n() <= 1">◀ Previous</button>
+    <progress [value]="n()" [max]="total()"></progress>
+    <span class="count">{{ n() }} / {{ total() }}</span>
+    <button (click)="go(n() + 1)" [disabled]="n() >= total()">Next ▶</button>
+  </footer>
+}

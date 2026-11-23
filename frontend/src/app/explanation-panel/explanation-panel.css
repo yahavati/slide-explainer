@@ -1,0 +1,76 @@
+:host {
+  display: block; /* a component's own tag is inline by default */
+}
+
+.bridge {
+  margin: 0 0 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--border);
+  color: var(--muted);
+  font-style: italic;
+}
+
+.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-style: normal;
+  text-decoration: underline;
+}
+
+h2 {
+  margin: 0 0 12px;
+  font-size: 1.35rem;
+  line-height: 1.3;
+}
+
+.num {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+h3 {
+  margin: 20px 0 6px;
+  font-size: 1rem;
+}
+
+ul {
+  margin: 0;
+  padding-inline-start: 20px; /* "inline-start" flips to the right in Hebrew (RTL) */
+}
+
+li {
+  margin-bottom: 4px;
+}
+
+details {
+  margin-top: 20px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+dt {
+  margin-top: 10px;
+  font-weight: 500;
+}
+
+dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+.muted {
+  color: var(--muted);
+}
