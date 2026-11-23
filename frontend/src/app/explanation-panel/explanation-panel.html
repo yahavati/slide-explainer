@@ -1,6 +1,6 @@
 @let t = transition();
-<!-- new_section shows as a line for now; it becomes a full section screen in the next step -->
-@if (t && (t.kind === 'continue' || t.kind === 'new_section')) {
+<!-- new_section, deck_intro and deck_outro have their own screens (transition-screen) -->
+@if (t && t.kind === 'continue') {
   <p class="bridge">{{ t.text }}</p>
 } @else if (t && t.kind === 'return' && t.return_to_slide) {
   <p class="bridge">

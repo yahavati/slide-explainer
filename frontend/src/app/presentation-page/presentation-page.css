@@ -74,6 +74,12 @@
   border-inline-start: 1px solid var(--border);
 }
 
+/* Opening, section and closing screens take the same space as the slide + panel. */
+.screen {
+  flex: 1;
+  min-height: 0;
+}
+
 .nav {
   display: flex;
   align-items: center;

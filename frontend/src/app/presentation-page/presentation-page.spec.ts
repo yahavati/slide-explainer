@@ -33,46 +33,79 @@ const DECK: Deck = {
   explanations: [
     { slide_index: 2, title: 'hmax', explanation: 'text', key_points: [], terms: {} },
   ],
-  transitions: [],
+  transitions: [
+    {
+      before_slide: 3,
+      kind: 'new_section',
+      text: 'Now the heuristics.',
+      closes_section: 'Basics',
+      opens_section: 'Heuristics',
+      return_to_slide: null,
+    },
+  ],
   summary: '',
   quiz: [],
 };
 
+// The screens of DECK: start, slide-1, slide-2, section-3, slide-3, end
 describe('PresentationPage', () => {
-  async function open(n: number) {
+  async function open(at: string) {
     TestBed.configureTestingModule({
       imports: [PresentationPage],
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
     const fixture = TestBed.createComponent(PresentationPage);
     fixture.componentRef.setInput('id', 'abc');
-    fixture.componentRef.setInput('n', n);
+    fixture.componentRef.setInput('at', at);
     fixture.detectChanges();
     TestBed.inject(HttpTestingController).expectOne(`${API_BASE}/jobs/abc/deck`).flush(DECK);
     await fixture.whenStable();
     return fixture;
   }
 
-  it('shows slide n with its image, explanation, section and counter', async () => {
-    const el: HTMLElement = (await open(2)).nativeElement;
+  it('a slide screen shows the image, explanation, section and counter', async () => {
+    const el: HTMLElement = (await open('slide-2')).nativeElement;
 
     expect(el.querySelector('img')?.getAttribute('src')).toBe(
       `${API_BASE}/jobs/abc/files/pages/page_002.png`,
     );
     expect(el.querySelector('h2')?.textContent).toContain('hmax');
     expect(el.querySelector('.section')?.textContent).toBe('Heuristics');
-    expect(el.querySelector('.count')?.textContent).toBe('2 / 3');
+    expect(el.querySelector('.count')?.textContent?.trim()).toBe('2 / 3');
   });
 
-  it('arrow keys move between slides, but not past the ends', async () => {
-    const fixture = await open(3);
+  it('a section screen replaces the slide, and has no slide counter', async () => {
+    const el: HTMLElement = (await open('section-3')).nativeElement;
+
+    expect(el.querySelector('img')).toBeNull();
+    expect(el.querySelector('app-transition-screen h1')?.textContent).toBe('Heuristics');
+    expect(el.querySelector('.count')?.textContent?.trim()).toBe('');
+  });
+
+  it('arrow keys move one screen: back from slide 3 goes to its section screen', async () => {
+    const fixture = await open('slide-3');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' })); // 3 is the last
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
 
-    expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledWith(['/deck', 'abc', 'slide', 2]);
+    expect(navigate.mock.calls).toEqual([[['/deck', 'abc', 'section-3']], [['/deck', 'abc', 'end']]]);
     fixture.destroy();
+  });
+
+  it('does not move past the closing screen', async () => {
+    const fixture = await open('end');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+
+    expect(navigate).not.toHaveBeenCalled();
+    fixture.destroy();
+  });
+
+  it('an unknown screen name shows a link to the start', async () => {
+    const el: HTMLElement = (await open('slide-99')).nativeElement;
+
+    expect(el.textContent).toContain('No such page');
   });
 });

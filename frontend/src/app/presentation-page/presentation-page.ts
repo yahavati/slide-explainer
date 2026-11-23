@@ -1,33 +1,51 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, input, numberAttribute } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { ApiService } from '../api.service';
 import { ExplanationPanel } from '../explanation-panel/explanation-panel';
 import { Deck } from '../models';
+import { buildSteps } from '../steps';
+import { TransitionScreen } from '../transition-screen/transition-screen';
 
-/** The main screen: the original slide large, its explanation beside it, one slide at a time. */
+/**
+ * The main screen. It plays the deck as a list of screens (steps): opening, slides,
+ * section screens, closing. A slide screen shows the original slide large with its
+ * explanation beside it.
+ */
 @Component({
   selector: 'app-presentation-page',
-  imports: [ExplanationPanel, RouterLink],
+  imports: [ExplanationPanel, RouterLink, TransitionScreen],
   templateUrl: './presentation-page.html',
   styleUrl: './presentation-page.css',
   host: { '(document:keydown)': 'onKey($event)' }, // listen to the keyboard on the whole page
 })
 export class PresentationPage {
   readonly id = input.required<string>(); // :id from the URL
-  readonly n = input.required({ transform: numberAttribute }); // :n, "12" -> 12
+  readonly at = input.required<string>(); // :at from the URL: start, slide-12, section-6, end
 
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
 
-  /** Loaded once per job; moving between slides changes only n, so no new download. */
+  /** Loaded once per job; moving between screens changes only `at`, so no new download. */
   protected readonly deck = httpResource<Deck>(() => this.api.deckUrl(this.id()));
 
+  protected readonly steps = computed(() => {
+    const d = this.deck.value();
+    return d ? buildSteps(d) : [];
+  });
+  protected readonly position = computed(() => this.steps().findIndex((s) => s.key === this.at()));
+  protected readonly step = computed(() => this.steps()[this.position()]); // undefined: unknown key
+
+  /** The slide number of this screen: the slide itself, or the slide right after a section screen. */
+  protected readonly n = computed(() => {
+    const s = this.step();
+    if (s?.kind === 'slide') return s.slide.index;
+    if (s?.kind === 'section') return s.transition.before_slide;
+    return 0;
+  });
+
   protected readonly total = computed(() => this.deck.value()?.slides.length ?? 0);
-  protected readonly slide = computed(() =>
-    this.deck.value()?.slides.find((s) => s.index === this.n()),
-  );
   protected readonly explanation = computed(() =>
     this.deck.value()?.explanations.find((e) => e.slide_index === this.n()),
   );
@@ -40,16 +58,30 @@ export class PresentationPage {
       ?.deck_map.sections.find((s) => s.first_slide <= this.n() && this.n() <= s.last_slide),
   );
 
-  /** Change the URL to slide n (ignored outside 1..total). */
-  protected go(n: number): void {
-    if (n >= 1 && n <= this.total()) {
-      this.router.navigate(['/deck', this.id(), 'slide', n]);
-    }
+  /** Move by screens (-1 back, +1 forward); ignored past the first or last screen. */
+  protected move(by: number): void {
+    const target = this.steps()[this.position() + by];
+    if (target && this.position() >= 0) this.open(target.key);
+  }
+
+  protected open(key: string): void {
+    this.router.navigate(['/deck', this.id(), key]);
+  }
+
+  /** The "return" link in the explanation panel. */
+  protected goToSlide(n: number): void {
+    this.open(`slide-${n}`);
+  }
+
+  /** Start ▶ / Continue ▶ / Start again ↺ */
+  protected screenButton(): void {
+    if (this.step()?.kind === 'end') this.open('start');
+    else this.move(1);
   }
 
   protected onKey(event: KeyboardEvent): void {
-    if (event.key === 'ArrowRight') this.go(this.n() + 1);
-    if (event.key === 'ArrowLeft') this.go(this.n() - 1);
+    if (event.key === 'ArrowRight') this.move(1);
+    if (event.key === 'ArrowLeft') this.move(-1);
   }
 
   protected imageUrl(path: string): string {

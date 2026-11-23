@@ -61,7 +61,8 @@ They move forward and back like in PowerPoint.
 - **Navigation:**
   - the ◀ / ▶ buttons, or the ← / → keys
   - a progress bar and a "12 / 36" counter
-  - the slide number is kept in the URL (`/deck/<id>/slide/12`), so a refresh or a shared link opens the same slide
+  - the current screen is kept in the URL (`/deck/<id>/start`, `/deck/<id>/slide-12`,
+    `/deck/<id>/section-6`, `/deck/<id>/end`), so a refresh or a shared link opens the same screen
 - **Contents (☰):** a side drawer built from the deck map. It lists each section with its slides
   (number and title), highlights the current slide, and jumps to a slide when you click it.
 - **Phone (narrow screen):** the slide on top, the explanation below, and swipe left or right to move.
@@ -139,7 +140,8 @@ API (same endpoints locally and in production):
 ## 10. How it maps to Angular (explained in detail when we build it)
 - **Components** (one piece of screen each): `UploadPage`, `PresentationPage`, `SlideView`,
   `ExplanationPanel`, `TransitionScreen`, `ContentsDrawer`, `SummaryPage`, `QuizPage`, `ChatPage`.
-- **Services** (shared logic, no screen): `ApiService` (talks to the backend) and `DeckService`
-  (holds the loaded deck and builds the list of steps: opening, slides, walkthrough steps, section screens, closing).
+- **Services** (shared logic, no screen): `ApiService` (talks to the backend).
+- **`steps.ts`**: a plain function that builds the list of steps (opening, slides, walkthrough
+  steps, section screens, closing) from the loaded deck. It keeps no state, so it needs no service.
 - **Types:** TypeScript interfaces that mirror the Pydantic models in `schemas.py`.
-- **Routing:** URLs for each screen (`/`, `/deck/:id/slide/:n`, `/deck/:id/summary`, `/deck/:id/quiz`).
+- **Routing:** URLs for each screen (`/`, `/deck/:id/:at` with `:at` = start, slide-N, section-N or end, `/deck/:id/summary`, `/deck/:id/quiz`).

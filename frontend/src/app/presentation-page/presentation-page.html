@@ -12,25 +12,44 @@
     <span class="section">{{ section()?.title }}</span>
   </header>
 
-  <main class="stage">
-    <figure class="slide">
-      @if (slide(); as s) {
-        <img [src]="imageUrl(s.image_path)" [alt]="'Slide ' + s.index" />
-      }
-    </figure>
-    <app-explanation-panel
-      class="panel"
-      [slideNumber]="n()"
-      [explanation]="explanation()"
-      [transition]="transition()"
-      (goTo)="go($event)"
+  @let s = step();
+  @if (!s) {
+    <p class="center">
+      No such page in this deck.
+      <a [routerLink]="['/deck', id(), 'start']">Go to the start</a>
+    </p>
+  } @else if (s.kind === 'slide') {
+    <main class="stage">
+      <figure class="slide">
+        <img [src]="imageUrl(s.slide.image_path)" [alt]="'Slide ' + s.slide.index" />
+      </figure>
+      <app-explanation-panel
+        class="panel"
+        [slideNumber]="n()"
+        [explanation]="explanation()"
+        [transition]="transition()"
+        (goTo)="goToSlide($event)"
+      />
+    </main>
+  } @else {
+    <app-transition-screen
+      class="screen"
+      [step]="s"
+      [deckMap]="d.deck_map"
+      (next)="screenButton()"
     />
-  </main>
+  }
 
   <footer class="nav">
-    <button (click)="go(n() - 1)" [disabled]="n() <= 1">◀ Previous</button>
-    <progress [value]="n()" [max]="total()"></progress>
-    <span class="count">{{ n() }} / {{ total() }}</span>
-    <button (click)="go(n() + 1)" [disabled]="n() >= total()">Next ▶</button>
+    <button (click)="move(-1)" [disabled]="position() <= 0">◀ Previous</button>
+    <progress [value]="position() + 1" [max]="steps().length"></progress>
+    <span class="count">
+      @if (s?.kind === 'slide') {
+        {{ n() }} / {{ total() }}
+      }
+    </span>
+    <button (click)="move(1)" [disabled]="position() < 0 || position() >= steps().length - 1">
+      Next ▶
+    </button>
   </footer>
 }

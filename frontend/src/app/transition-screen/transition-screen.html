@@ -1,0 +1,41 @@
+@let s = step();
+@switch (s.kind) {
+  @case ('start') {
+    <p class="eyebrow">Presentation</p>
+    <h1>{{ deckMap().deck_title }}</h1>
+    @if (s.transition) {
+      <p class="lead">{{ s.transition.text }}</p>
+    }
+    <ol class="sections">
+      @for (sec of deckMap().sections; track sec.first_slide) {
+        <li>
+          {{ sec.title }}
+          <span class="range">
+            @if (sec.first_slide === sec.last_slide) {
+              slide {{ sec.first_slide }}
+            } @else {
+              slides {{ sec.first_slide }}–{{ sec.last_slide }}
+            }
+          </span>
+        </li>
+      }
+    </ol>
+    <button (click)="next.emit()">Start ▶</button>
+  }
+  @case ('section') {
+    @if (s.transition.closes_section) {
+      <p class="eyebrow">We finished: {{ s.transition.closes_section }}</p>
+    }
+    <h1>{{ s.transition.opens_section ?? s.section?.title }}</h1>
+    <p class="lead">{{ s.transition.text }}</p>
+    <button (click)="next.emit()">Continue ▶</button>
+  }
+  @case ('end') {
+    <p class="eyebrow">The end</p>
+    <h1>{{ deckMap().deck_title }}</h1>
+    @if (s.transition) {
+      <p class="lead">{{ s.transition.text }}</p>
+    }
+    <button (click)="next.emit()">Start again ↺</button>
+  }
+}

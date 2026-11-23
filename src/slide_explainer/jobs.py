@@ -116,4 +116,4 @@ def main() -> None:
     args = parser.parse_args()
     job = import_output(Path(args.folder), JobStore(OUTPUT_DIR / "jobs"))
     print(f"job {job.job_id}: {job.total} slides")
-    print(f"open http://localhost:4200/deck/{job.job_id}/slide/1")
+    print(f"open http://localhost:4200/deck/{job.job_id}")

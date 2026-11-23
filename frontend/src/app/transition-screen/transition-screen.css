@@ -1,0 +1,71 @@
+/* A centered column with large type; fills the space between the top and bottom bars. */
+:host {
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center; /* "safe": if too tall, start at the top instead of cutting it */
+  align-items: flex-start;
+  gap: 16px;
+  padding: 40px max(24px, calc((100% - 760px) / 2));
+  overflow-y: auto;
+}
+
+/* Section screens: the accent color as background, so they stand out from slides. */
+:host(.accent) {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  line-height: 1.2;
+}
+
+.lead {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.6;
+  max-width: 65ch;
+}
+
+.sections {
+  margin: 0;
+  padding-inline-start: 1.4em;
+  line-height: 1.9;
+}
+
+.range {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-inline-start: 6px;
+}
+
+button {
+  margin-top: 8px;
+  padding: 10px 24px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+:host(.accent) button {
+  background: var(--accent-text);
+  color: var(--accent);
+}
+
+button:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
