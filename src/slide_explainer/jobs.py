@@ -7,6 +7,7 @@ will implement the same two methods (save, load), and api.py / the handlers stay
 import argparse
 import json
 import shutil
+import threading
 import uuid
 from pathlib import Path
 from typing import Literal
@@ -33,17 +34,22 @@ class JobStore:
 
     def __init__(self, root: Path) -> None:
         self.root = root
+        # save and load never overlap: the pipeline thread writes while the browser's polling
+        # reads, and write_text empties the file before writing, so a read could see "".
+        self._lock = threading.Lock()
 
     def save(self, job: JobStatus) -> None:
         folder = self.root / job.job_id
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / "job.json").write_text(job.model_dump_json(), encoding="utf-8")
+        with self._lock:
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "job.json").write_text(job.model_dump_json(), encoding="utf-8")
 
     def load(self, job_id: str) -> JobStatus | None:
         path = self.root / job_id / "job.json"
-        if not path.is_file():
-            return None
-        return JobStatus.model_validate_json(path.read_text(encoding="utf-8"))
+        with self._lock:
+            if not path.is_file():
+                return None
+            return JobStatus.model_validate_json(path.read_text(encoding="utf-8"))
 
 
 class ProgressTracker(CostTracker):

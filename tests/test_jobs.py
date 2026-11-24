@@ -1,8 +1,9 @@
 import json
+import threading
 
 import pytest
 
-from slide_explainer.jobs import DECK_FILES, JobStore, import_output
+from slide_explainer.jobs import DECK_FILES, JobStatus, JobStore, import_output
 
 
 def write_output(folder, n_slides=3):
@@ -31,3 +32,18 @@ def test_import_output_refuses_an_incomplete_folder(tmp_path):
 
     with pytest.raises(FileNotFoundError, match="quiz.json"):
         import_output(tmp_path / "deck", JobStore(tmp_path / "jobs"))
+
+
+def test_loads_never_see_a_half_written_file_while_saving(tmp_path):
+    store = JobStore(tmp_path)
+    store.save(JobStatus(job_id="j", status="processing"))
+
+    def keep_saving():
+        for i in range(200):
+            store.save(JobStatus(job_id="j", status="processing", done=i))
+
+    writer = threading.Thread(target=keep_saving)
+    writer.start()
+    loads = [store.load("j") for _ in range(200)]  # raised "EOF while parsing" before the lock
+    writer.join()
+    assert all(job is not None and job.job_id == "j" for job in loads)
