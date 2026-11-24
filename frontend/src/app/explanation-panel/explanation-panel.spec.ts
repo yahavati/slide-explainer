@@ -88,6 +88,16 @@ describe('ExplanationPanel', () => {
     expect(target).toBe(2);
   });
 
+  it('"slide 2" in the explanation emits 2, like the return link', () => {
+    const fixture = render({ ...EXPLANATION, explanation: 'As on slide 2.' });
+    let target: number | undefined;
+    fixture.componentInstance.goTo.subscribe((n) => (target = n));
+
+    (fixture.nativeElement.querySelector('a.slide-link') as HTMLAnchorElement).click();
+
+    expect(target).toBe(2);
+  });
+
   it('says so when the slide has no explanation', () => {
     expect(render().nativeElement.textContent).toContain('no explanation');
   });

@@ -11,6 +11,7 @@
     <a routerLink="/" class="home">Slide Explainer</a>
     <span class="deck-title">{{ d.deck_map.deck_title }}</span>
     <span class="section">{{ section()?.title }}</span>
+    <a class="tab" [routerLink]="['/deck', id(), 'summary']">Summary</a>
   </header>
 
   @let s = step();
@@ -49,6 +50,7 @@
       [step]="s"
       [deckMap]="d.deck_map"
       (next)="screenButton()"
+      (summary)="open('summary')"
     />
   }
 

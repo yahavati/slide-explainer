@@ -1,4 +1,5 @@
-<!-- #inline: one piece of text with bold/code; not shown here, stamped below wherever text appears -->
+<!-- #inline: one piece of text (bold, code, slide links); not shown here,
+     stamped below wherever text appears -->
 <ng-template #inline let-spans>
   @for (s of spans; track $index) {
     @switch (s.kind) {
@@ -7,6 +8,16 @@
       }
       @case ('code') {
         <code>{{ s.text }}</code>
+      }
+      @case ('slide') {
+        @if (links()) {
+          <!-- a link, not a button: it stays inline, so "(" never wraps away from it -->
+          <a class="slide-link" href="" (click)="$event.preventDefault(); slide.emit(s.slide!)">{{
+            s.text
+          }}</a>
+        } @else {
+          <span>{{ s.text }}</span>
+        }
       }
       @default {
         <span>{{ s.text }}</span>

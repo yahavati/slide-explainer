@@ -65,6 +65,18 @@ button {
   color: var(--accent);
 }
 
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+button.secondary {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+}
+
 button:focus-visible {
   outline: 3px solid var(--text);
   outline-offset: 2px;

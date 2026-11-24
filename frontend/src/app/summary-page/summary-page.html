@@ -1,0 +1,15 @@
+<header class="bar">
+  <a [routerLink]="['/deck', id(), 'start']">◀ Presentation</a>
+</header>
+
+@if (deck.isLoading()) {
+  <p class="center">Loading the summary…</p>
+} @else if (deck.error()) {
+  <p class="center err">Could not load this deck. Is the server running (uv run slide-api)?</p>
+} @else if (deck.value(); as d) {
+  <main class="page">
+    <p class="eyebrow">Summary</p>
+    <h1>{{ d.deck_map.deck_title }}</h1>
+    <app-markdown [text]="d.summary" [links]="true" (slide)="goToSlide($event)" />
+  </main>
+}

@@ -43,3 +43,9 @@ code {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 0.9em;
 }
+
+/* "slide 4": a link back into the presentation */
+.slide-link {
+  color: var(--accent);
+  white-space: nowrap; /* "slide 10" stays on one line */
+}

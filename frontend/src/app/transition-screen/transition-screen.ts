@@ -14,4 +14,5 @@ export class TransitionScreen {
   readonly step = input.required<Step>(); // a start, section or end step
   readonly deckMap = input.required<DeckMap>();
   readonly next = output<void>(); // the big button was pressed
+  readonly summary = output<void>(); // closing screen: open the summary
 }

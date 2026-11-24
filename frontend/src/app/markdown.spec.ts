@@ -43,6 +43,16 @@ describe('parseInline', () => {
     ]);
   });
 
+  it('finds slide mentions; a range opens its first slide', () => {
+    expect(parseInline('see slide 4 and (slides 1–2)')).toEqual([
+      { kind: 'text', text: 'see ' },
+      { kind: 'slide', text: 'slide 4', slide: 4 },
+      { kind: 'text', text: ' and (' },
+      { kind: 'slide', text: 'slides 1–2', slide: 1 },
+      { kind: 'text', text: ')' },
+    ]);
+  });
+
   it('a lone star stays text', () => {
     expect(parseInline('A* and h*')).toEqual([{ kind: 'text', text: 'A* and h*' }]);
   });

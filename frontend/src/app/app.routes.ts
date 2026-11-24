@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
 import { PresentationPage } from './presentation-page/presentation-page';
+import { SummaryPage } from './summary-page/summary-page';
 import { UploadPage } from './upload-page/upload-page';
 
 // Which URL shows which screen. :id and :at are placeholders (like {job_id} in FastAPI);
@@ -10,6 +11,8 @@ import { UploadPage } from './upload-page/upload-page';
 export const routes: Routes = [
   { path: '', component: UploadPage, title: 'Slide Explainer' },
   { path: 'deck/:id', redirectTo: 'deck/:id/start' },
+  // listed before :at, which would otherwise catch "summary" as a screen name
+  { path: 'deck/:id/summary', component: SummaryPage, title: 'Summary' },
   { path: 'deck/:id/:at', component: PresentationPage, title: 'Presentation' },
   { path: '**', redirectTo: '' }, // any unknown URL -> the upload screen
 ];

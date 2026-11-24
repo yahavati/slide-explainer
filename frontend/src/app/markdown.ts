@@ -1,10 +1,12 @@
 /** A small Markdown reader for what our agents write: # headings, "- " and "1. " lists,
- *  **bold**, `code`, and paragraphs at blank lines. It returns data, not HTML: the template
- *  builds the elements, and Angular escapes all the text (a model can't inject HTML). */
+ *  **bold**, `code`, "slide N" mentions, and paragraphs at blank lines. It returns data,
+ *  not HTML: the template builds the elements, and Angular escapes all the text
+ *  (a model can't inject HTML). */
 
 export interface Inline {
-  kind: 'text' | 'bold' | 'code';
+  kind: 'text' | 'bold' | 'code' | 'slide';
   text: string;
+  slide?: number; // for kind 'slide': the slide to open
 }
 
 export type Block =
@@ -15,6 +17,7 @@ export type Block =
 const HEADING = /^(#{1,6})\s+(.*)$/;
 const BULLET = /^\s*[-*]\s+(.*)$/;
 const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;
+const SLIDE_REF = /^[Ss]lides? (\d+)/; // "slide 4", "Slides 1–2" (a range opens its first slide)
 
 export function parseMarkdown(text: string): Block[] {
   const blocks: Block[] = [];
@@ -45,15 +48,17 @@ export function parseMarkdown(text: string): Block[] {
   return blocks;
 }
 
-/** "a **b** `c`" -> text "a ", bold "b", text " ", code "c". */
+/** "a **b** `c` (slide 4)" -> text "a ", bold "b", text " ", code "c", text " (", slide 4, ")". */
 export function parseInline(text: string): Inline[] {
   // A capture group in split() keeps the matches: ["a ", "**b**", " ", "`c`"]
   return text
-    .split(/(\*\*[^*]+\*\*|`[^`]+`)/)
+    .split(/(\*\*[^*]+\*\*|`[^`]+`|\b[Ss]lides? \d+(?:\s*[–-]\s*\d+)?)/)
     .filter((part) => part)
     .map((part): Inline => {
       if (/^\*\*[^*]+\*\*$/.test(part)) return { kind: 'bold', text: part.slice(2, -2) };
       if (/^`[^`]+`$/.test(part)) return { kind: 'code', text: part.slice(1, -1) };
+      const ref = SLIDE_REF.exec(part);
+      if (ref) return { kind: 'slide', text: part, slide: Number(ref[1]) };
       return { kind: 'text', text: part };
     });
 }

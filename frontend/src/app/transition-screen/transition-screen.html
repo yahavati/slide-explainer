@@ -36,6 +36,9 @@
     @if (s.transition) {
       <p class="lead">{{ s.transition.text }}</p>
     }
-    <button (click)="next.emit()">Start again ↺</button>
+    <div class="actions">
+      <button (click)="summary.emit()">Summary</button>
+      <button class="secondary" (click)="next.emit()">Start again ↺</button>
+    </div>
   }
 }

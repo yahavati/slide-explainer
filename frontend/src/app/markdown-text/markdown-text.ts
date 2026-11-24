@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 
 import { parseMarkdown } from '../markdown';
 
@@ -12,6 +12,8 @@ import { parseMarkdown } from '../markdown';
 })
 export class MarkdownText {
   readonly text = input.required<string>();
+  readonly links = input(false); // true: "slide N" is a link (the parent handles `slide`)
+  readonly slide = output<number>(); // a slide link was clicked
 
   protected readonly blocks = computed(() => parseMarkdown(this.text()));
 }

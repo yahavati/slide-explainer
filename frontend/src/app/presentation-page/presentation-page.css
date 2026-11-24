@@ -57,6 +57,17 @@
   color: var(--muted);
 }
 
+/* Summary (later also Quiz and Chat) */
+.tab {
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.tab:hover {
+  text-decoration: underline;
+}
+
 /* Slide 60%, explanation 40%; each part scrolls on its own. */
 .stage {
   flex: 1;

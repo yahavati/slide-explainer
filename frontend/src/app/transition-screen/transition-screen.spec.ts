@@ -45,6 +45,16 @@ describe('TransitionScreen', () => {
     expect(el.classList).toContain('accent');
   });
 
+  it('the closing screen has a Summary button that emits summary', () => {
+    const fixture = create({ kind: 'end', key: 'end' });
+    let asked = false;
+    fixture.componentInstance.summary.subscribe(() => (asked = true));
+
+    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+
+    expect(asked).toBe(true);
+  });
+
   it('the opening screen lists the sections, and its button emits next', () => {
     const fixture = create({ kind: 'start', key: 'start' });
     const el: HTMLElement = fixture.nativeElement;
