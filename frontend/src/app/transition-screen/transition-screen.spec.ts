@@ -55,6 +55,16 @@ describe('TransitionScreen', () => {
     expect(asked).toBe(true);
   });
 
+  it('the closing screen has a Quiz button that emits quiz', () => {
+    const fixture = create({ kind: 'end', key: 'end' });
+    let asked = false;
+    fixture.componentInstance.quiz.subscribe(() => (asked = true));
+
+    (fixture.nativeElement.querySelectorAll('button')[1] as HTMLButtonElement).click();
+
+    expect(asked).toBe(true);
+  });
+
   it('the opening screen lists the sections, and its button emits next', () => {
     const fixture = create({ kind: 'start', key: 'start' });
     const el: HTMLElement = fixture.nativeElement;

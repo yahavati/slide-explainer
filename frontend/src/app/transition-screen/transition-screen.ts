@@ -15,4 +15,5 @@ export class TransitionScreen {
   readonly deckMap = input.required<DeckMap>();
   readonly next = output<void>(); // the big button was pressed
   readonly summary = output<void>(); // closing screen: open the summary
+  readonly quiz = output<void>(); // closing screen: open the quiz
 }

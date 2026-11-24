@@ -57,7 +57,7 @@
   color: var(--muted);
 }
 
-/* Summary (later also Quiz and Chat) */
+/* Summary, Quiz (later also Chat) */
 .tab {
   color: var(--accent);
   font-weight: 500;

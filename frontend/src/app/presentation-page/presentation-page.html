@@ -12,6 +12,7 @@
     <span class="deck-title">{{ d.deck_map.deck_title }}</span>
     <span class="section">{{ section()?.title }}</span>
     <a class="tab" [routerLink]="['/deck', id(), 'summary']">Summary</a>
+    <a class="tab" [routerLink]="['/deck', id(), 'quiz']">Quiz</a>
   </header>
 
   @let s = step();
@@ -51,6 +52,7 @@
       [deckMap]="d.deck_map"
       (next)="screenButton()"
       (summary)="open('summary')"
+      (quiz)="open('quiz')"
     />
   }
 
