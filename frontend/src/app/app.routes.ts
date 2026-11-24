@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 
+import { ChatPage } from './chat-page/chat-page';
 import { PresentationPage } from './presentation-page/presentation-page';
 import { QuizPage } from './quiz-page/quiz-page';
 import { SummaryPage } from './summary-page/summary-page';
@@ -12,9 +13,10 @@ import { UploadPage } from './upload-page/upload-page';
 export const routes: Routes = [
   { path: '', component: UploadPage, title: 'Slide Explainer' },
   { path: 'deck/:id', redirectTo: 'deck/:id/start' },
-  // listed before :at, which would otherwise catch "summary" or "quiz" as a screen name
+  // listed before :at, which would otherwise catch "summary", "quiz" or "chat" as a screen name
   { path: 'deck/:id/summary', component: SummaryPage, title: 'Summary' },
   { path: 'deck/:id/quiz', component: QuizPage, title: 'Quiz' },
+  { path: 'deck/:id/chat', component: ChatPage, title: 'Chat' },
   { path: 'deck/:id/:at', component: PresentationPage, title: 'Presentation' },
   { path: '**', redirectTo: '' }, // any unknown URL -> the upload screen
 ];

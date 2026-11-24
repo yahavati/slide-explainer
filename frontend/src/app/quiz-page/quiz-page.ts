@@ -3,6 +3,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ApiService } from '../api.service';
+import { DeckTabs } from '../deck-tabs/deck-tabs';
 import { MarkdownText } from '../markdown-text/markdown-text';
 import { Deck } from '../models';
 
@@ -12,7 +13,7 @@ import { Deck } from '../models';
  */
 @Component({
   selector: 'app-quiz-page',
-  imports: [MarkdownText, RouterLink],
+  imports: [DeckTabs, MarkdownText, RouterLink],
   templateUrl: './quiz-page.html',
   styleUrl: './quiz-page.css',
 })

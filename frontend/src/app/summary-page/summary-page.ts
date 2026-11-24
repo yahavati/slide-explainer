@@ -3,13 +3,14 @@ import { Component, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { ApiService } from '../api.service';
+import { DeckTabs } from '../deck-tabs/deck-tabs';
 import { MarkdownText } from '../markdown-text/markdown-text';
 import { Deck } from '../models';
 
 /** The connected summary of the whole deck, by section; "slide N" links back to the slide. */
 @Component({
   selector: 'app-summary-page',
-  imports: [MarkdownText, RouterLink],
+  imports: [DeckTabs, MarkdownText, RouterLink],
   templateUrl: './summary-page.html',
   styleUrl: './summary-page.css',
 })

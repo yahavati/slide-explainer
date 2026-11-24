@@ -1,0 +1,23 @@
+<header class="bar">
+  <a class="back" [routerLink]="['/deck', id(), 'start']">◀ Presentation</a>
+  <app-deck-tabs [id]="id()" />
+</header>
+
+<main class="page">
+  <p class="eyebrow">Chat</p>
+  <h1>Ask about this deck</h1>
+  <p class="soon">
+    Coming soon: ask a question and get an answer taken only from this deck, with the slides it came
+    from.
+  </p>
+  <!-- How the chat will look; disabled until the Q&A agent exists -->
+  <form class="ask">
+    <input
+      type="text"
+      placeholder="e.g. Why is A* optimal with an admissible heuristic?"
+      aria-label="Your question"
+      disabled
+    />
+    <button disabled>Ask</button>
+  </form>
+</main>

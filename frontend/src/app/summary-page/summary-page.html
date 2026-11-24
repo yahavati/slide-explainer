@@ -1,6 +1,6 @@
 <header class="bar">
-  <a [routerLink]="['/deck', id(), 'start']">◀ Presentation</a>
-  <a [routerLink]="['/deck', id(), 'quiz']">Quiz</a>
+  <a class="back" [routerLink]="['/deck', id(), 'start']">◀ Presentation</a>
+  <app-deck-tabs [id]="id()" />
 </header>
 
 @if (deck.isLoading()) {

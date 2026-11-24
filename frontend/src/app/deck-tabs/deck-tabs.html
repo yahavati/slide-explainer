@@ -1,0 +1,8 @@
+<nav aria-label="Deck pages">
+  @for (page of pages; track page) {
+    <!-- routerLinkActive adds the class "active" while this link's URL is the page on screen -->
+    <a [routerLink]="['/deck', id(), page]" routerLinkActive="active" ariaCurrentWhenActive="page">
+      {{ page[0].toUpperCase() + page.slice(1) }}
+    </a>
+  }
+</nav>

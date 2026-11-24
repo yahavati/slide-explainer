@@ -11,8 +11,7 @@
     <a routerLink="/" class="home">Slide Explainer</a>
     <span class="deck-title">{{ d.deck_map.deck_title }}</span>
     <span class="section">{{ section()?.title }}</span>
-    <a class="tab" [routerLink]="['/deck', id(), 'summary']">Summary</a>
-    <a class="tab" [routerLink]="['/deck', id(), 'quiz']">Quiz</a>
+    <app-deck-tabs [id]="id()" />
   </header>
 
   @let s = step();

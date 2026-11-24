@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 
 import { ApiService } from '../api.service';
 import { ContentsDrawer } from '../contents-drawer/contents-drawer';
+import { DeckTabs } from '../deck-tabs/deck-tabs';
 import { ExplanationPanel } from '../explanation-panel/explanation-panel';
 import { Deck } from '../models';
 import { buildSteps } from '../steps';
@@ -16,7 +17,7 @@ import { TransitionScreen } from '../transition-screen/transition-screen';
  */
 @Component({
   selector: 'app-presentation-page',
-  imports: [ContentsDrawer, ExplanationPanel, RouterLink, TransitionScreen],
+  imports: [ContentsDrawer, DeckTabs, ExplanationPanel, RouterLink, TransitionScreen],
   templateUrl: './presentation-page.html',
   styleUrl: './presentation-page.css',
   host: { '(document:keydown)': 'onKey($event)' }, // listen to the keyboard on the whole page
