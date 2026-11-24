@@ -1,24 +1,24 @@
 <header class="bar">
   <a class="back" [routerLink]="['/deck', id(), 'start']"
-    ><span class="flip">◀</span> Presentation</a
+    ><span class="flip">◀</span> {{ t().presentation }}</a
   >
   <app-deck-tabs [id]="id()" />
 </header>
 
 @if (deck.isLoading()) {
-  <p class="center">Loading the quiz…</p>
+  <p class="center">{{ t().loading }}</p>
 } @else if (deck.error()) {
-  <p class="center err">Could not load this deck. Is the server running (uv run slide-api)?</p>
+  <p class="center err">{{ t().loadError }}</p>
 } @else if (!quiz().length) {
-  <p class="center">This deck has no quiz.</p>
+  <p class="center">{{ t().noQuiz }}</p>
 } @else {
   <main class="page">
-    <p class="eyebrow">Quiz</p>
+    <p class="eyebrow">{{ t().quiz }}</p>
 
     @let i = qi();
     @if (i !== undefined) {
       @let q = quiz()[i];
-      <p class="progress">Question {{ pos() + 1 }} of {{ round().length }}</p>
+      <p class="progress">{{ t().questionOf(pos() + 1, round().length) }}</p>
       <app-markdown class="question" [text]="q.question" />
 
       <div class="options">
@@ -39,37 +39,37 @@
       @if (picked() !== undefined) {
         <section class="feedback" aria-live="polite">
           <p class="verdict" [class.ok]="picked() === q.answer_index">
-            {{ picked() === q.answer_index ? 'Correct!' : 'Not quite.' }}
+            {{ picked() === q.answer_index ? t().correct : t().notQuite }}
           </p>
           @if (q.explanation) {
             <app-markdown [text]="q.explanation" />
           }
           <p class="sources">
-            Source:
+            {{ t().source }}
             @for (n of q.source_slides; track n) {
               <!-- a new tab, so the quiz keeps its answers -->
-              <a [routerLink]="['/deck', id(), 'slide-' + n]" target="_blank">slide {{ n }}</a>
+              <a [routerLink]="['/deck', id(), 'slide-' + n]" target="_blank">{{ t().slide(n) }}</a>
             }
           </p>
           <button class="primary" (click)="nextQuestion()">
             @if (pos() === round().length - 1) {
-              See my score
+              {{ t().seeScore }}
             } @else {
-              Next question <span class="flip">▶</span>
+              {{ t().nextQuestion }} <span class="flip">▶</span>
             }
           </button>
         </section>
       }
     } @else {
       <h1 class="score ltr">{{ score() }} / {{ quiz().length }}</h1>
-      <p>{{ wrong().length ? 'Questions answered right.' : 'All correct. Well done!' }}</p>
+      <p>{{ wrong().length ? t().answeredRight : t().allCorrect }}</p>
       <div class="actions">
         @if (wrong().length) {
           <button class="primary" (click)="retryWrong()">
-            Try the wrong ones again ({{ wrong().length }})
+            {{ t().retryWrong(wrong().length) }}
           </button>
         }
-        <button class="secondary" (click)="restart()">Start over</button>
+        <button class="secondary" (click)="restart()">{{ t().startOver }}</button>
       </div>
     }
   </main>

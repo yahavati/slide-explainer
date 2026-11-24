@@ -1,7 +1,8 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 
 import { MarkdownText } from '../markdown-text/markdown-text';
 import { SlideExplanation, Transition } from '../models';
+import { Labels } from '../ui-text';
 
 /** The text beside the slide: transition line, title, explanation, key points, terms. */
 @Component({
@@ -11,6 +12,7 @@ import { SlideExplanation, Transition } from '../models';
   styleUrl: './explanation-panel.css',
 })
 export class ExplanationPanel {
+  protected readonly ui = inject(Labels).t; // the labels in the deck's language (t = the transition)
   // Inputs: values the parent (PresentationPage) gives this component.
   readonly slideNumber = input.required<number>();
   readonly explanation = input<SlideExplanation | undefined>();

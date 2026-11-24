@@ -1,6 +1,6 @@
 <header class="bar">
   <a class="back" [routerLink]="['/deck', id(), 'start']"
-    ><span class="flip">◀</span> Presentation</a
+    ><span class="flip">◀</span> {{ t().presentation }}</a
   >
   <app-deck-tabs [id]="id()" />
 </header>

@@ -1,8 +1,8 @@
 <div class="backdrop" (click)="close.emit()"></div>
-<nav class="drawer" aria-label="Contents">
+<nav class="drawer" [attr.aria-label]="t().contents">
   <header>
-    <h2>Contents</h2>
-    <button class="x" (click)="close.emit()" aria-label="Close contents">✕</button>
+    <h2>{{ t().contents }}</h2>
+    <button class="x" (click)="close.emit()" [attr.aria-label]="t().closeContents">✕</button>
   </header>
   @for (sec of deckMap().sections; track sec.first_slide) {
     <h3>{{ sec.title }}</h3>
@@ -14,7 +14,7 @@
             [attr.aria-current]="n === current() ? 'page' : null"
             (click)="pick.emit(n)"
           >
-            <span class="num">{{ n }}</span>{{ titles().get(n) ?? 'Slide ' + n }}
+            <span class="num">{{ n }}</span>{{ titles().get(n) ?? t().slide(n) }}
           </button>
         </li>
       }

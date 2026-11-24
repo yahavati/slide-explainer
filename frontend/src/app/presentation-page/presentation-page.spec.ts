@@ -72,6 +72,8 @@ describe('PresentationPage', () => {
 
     expect(el.getAttribute('dir')).toBe('rtl');
     expect(el.querySelector('.count')?.classList).toContain('ltr'); // "2 / 3" never flips
+    expect(el.querySelector('.nav')?.textContent).toContain('הבא'); // Hebrew labels
+    expect(el.querySelector('app-deck-tabs')?.textContent).toContain('סיכום');
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
     expect(navigate).toHaveBeenCalledWith(['/deck', 'abc', 'section-3']);

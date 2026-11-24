@@ -1,17 +1,17 @@
 <header class="bar">
   <a class="back" [routerLink]="['/deck', id(), 'start']"
-    ><span class="flip">◀</span> Presentation</a
+    ><span class="flip">◀</span> {{ t().presentation }}</a
   >
   <app-deck-tabs [id]="id()" />
 </header>
 
 @if (deck.isLoading()) {
-  <p class="center">Loading the summary…</p>
+  <p class="center">{{ t().loading }}</p>
 } @else if (deck.error()) {
-  <p class="center err">Could not load this deck. Is the server running (uv run slide-api)?</p>
+  <p class="center err">{{ t().loadError }}</p>
 } @else if (deck.value(); as d) {
   <main class="page">
-    <p class="eyebrow">Summary</p>
+    <p class="eyebrow">{{ t().summary }}</p>
     <h1>{{ d.deck_map.deck_title }}</h1>
     <app-markdown [text]="d.summary" [links]="true" (slide)="goToSlide($event)" />
   </main>

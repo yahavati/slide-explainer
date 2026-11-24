@@ -1,5 +1,5 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ApiService } from '../api.service';
@@ -7,6 +7,7 @@ import { DeckTabs } from '../deck-tabs/deck-tabs';
 import { textDirection } from '../direction';
 import { MarkdownText } from '../markdown-text/markdown-text';
 import { Deck } from '../models';
+import { Labels } from '../ui-text';
 
 /**
  * Practice questions, one at a time. The answers live in signals here, not in the URL:
@@ -17,6 +18,7 @@ import { Deck } from '../models';
   imports: [DeckTabs, MarkdownText, RouterLink],
   templateUrl: './quiz-page.html',
   host: { '[attr.dir]': 'dir()' }, // 'rtl' for a Hebrew deck
+  providers: [Labels], // one Labels for this page and everything inside it
   styleUrl: './quiz-page.css',
 })
 export class QuizPage {
@@ -27,6 +29,13 @@ export class QuizPage {
   protected readonly deck = httpResource<Deck>(() => this.api.deckUrl(this.id()));
   /** 'rtl' for a Hebrew deck: set on this page's tag, so everything inside follows. */
   protected readonly dir = computed(() => textDirection(this.deck.value()));
+  private readonly labels = inject(Labels);
+  protected readonly t = this.labels.t;
+
+  constructor() {
+    // an effect runs again whenever a signal it reads changes: here, when the deck arrives
+    effect(() => this.labels.dir.set(this.dir()));
+  }
   protected readonly quiz = computed(() => this.deck.value()?.quiz ?? []);
 
   /** This round's questions (indexes into quiz): all of them, or only the wrong ones. */

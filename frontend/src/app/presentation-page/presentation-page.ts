@@ -1,5 +1,5 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { ApiService } from '../api.service';
@@ -10,6 +10,7 @@ import { ExplanationPanel } from '../explanation-panel/explanation-panel';
 import { Deck } from '../models';
 import { buildSteps } from '../steps';
 import { TransitionScreen } from '../transition-screen/transition-screen';
+import { Labels } from '../ui-text';
 
 /**
  * The main screen. It plays the deck as a list of screens (steps): opening, slides,
@@ -20,6 +21,7 @@ import { TransitionScreen } from '../transition-screen/transition-screen';
   selector: 'app-presentation-page',
   imports: [ContentsDrawer, DeckTabs, ExplanationPanel, RouterLink, TransitionScreen],
   templateUrl: './presentation-page.html',
+  providers: [Labels], // one Labels for this page and everything inside it
   styleUrl: './presentation-page.css',
   host: {
     '(document:keydown)': 'onKey($event)', // listen to the keyboard on the whole page
@@ -37,6 +39,13 @@ export class PresentationPage {
   protected readonly deck = httpResource<Deck>(() => this.api.deckUrl(this.id()));
   /** 'rtl' for a Hebrew deck: set on this page's tag, so everything inside follows. */
   protected readonly dir = computed(() => textDirection(this.deck.value()));
+  private readonly labels = inject(Labels);
+  protected readonly t = this.labels.t;
+
+  constructor() {
+    // an effect runs again whenever a signal it reads changes: here, when the deck arrives
+    effect(() => this.labels.dir.set(this.dir()));
+  }
 
   protected readonly steps = computed(() => {
     const d = this.deck.value();

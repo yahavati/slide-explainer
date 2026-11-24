@@ -1,13 +1,15 @@
 @if (deck.isLoading()) {
-  <p class="center">Loading the presentation…</p>
+  <p class="center">{{ t().loading }}</p>
 } @else if (deck.error()) {
   <p class="center err">
-    Could not load this deck. Is the server running (uv run slide-api)?
-    <a routerLink="/">Back to upload</a>
+    {{ t().loadError }}
+    <a routerLink="/">{{ t().backToUpload }}</a>
   </p>
 } @else if (deck.value(); as d) {
   <header class="bar">
-    <button class="menu" (click)="contentsOpen.set(true)" aria-label="Contents">☰</button>
+    <button class="menu" (click)="contentsOpen.set(true)" [attr.aria-label]="t().contents">
+      ☰
+    </button>
     <a routerLink="/" class="home">Slide Explainer</a>
     <span class="deck-title">{{ d.deck_map.deck_title }}</span>
     <span class="section">{{ section()?.title }}</span>
@@ -17,13 +19,13 @@
   @let s = step();
   @if (!s) {
     <p class="center">
-      No such page in this deck.
-      <a [routerLink]="['/deck', id(), 'start']">Go to the start</a>
+      {{ t().noSuchPage }}
+      <a [routerLink]="['/deck', id(), 'start']">{{ t().goToStart }}</a>
     </p>
   } @else if (s.kind === 'slide') {
     <main class="stage">
       <figure class="slide">
-        <img [src]="imageUrl(s.image)" [alt]="'Slide ' + s.slide.index + ', step ' + s.stepNo" />
+        <img [src]="imageUrl(s.image)" [alt]="t().slideImage(s.slide.index, s.stepNo)" />
         @if (s.stepCount > 1) {
           <figcaption class="steps">
             <span class="dots">
@@ -31,7 +33,7 @@
                 <i [class.on]="i < s.stepNo"></i>
               }
             </span>
-            Step {{ s.stepNo }} of {{ s.stepCount }}
+            {{ t().stepOf(s.stepNo, s.stepCount) }}
           </figcaption>
         }
       </figure>
@@ -57,7 +59,7 @@
 
   <footer class="nav">
     <button (click)="move(-1)" [disabled]="position() <= 0">
-      <span class="flip">◀</span> Previous
+      <span class="flip">◀</span> {{ t().previous }}
     </button>
     <progress [value]="position() + 1" [max]="steps().length"></progress>
     <span class="count ltr">
@@ -66,7 +68,7 @@
       }
     </span>
     <button (click)="move(1)" [disabled]="position() < 0 || position() >= steps().length - 1">
-      Next <span class="flip">▶</span>
+      {{ t().next }} <span class="flip">▶</span>
     </button>
   </footer>
 

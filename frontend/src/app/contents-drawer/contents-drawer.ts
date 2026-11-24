@@ -1,6 +1,7 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 
 import { DeckMap, Section, SlideExplanation } from '../models';
+import { Labels } from '../ui-text';
 
 /** Table of contents from the deck map: sections and their slides; click a slide to jump. */
 @Component({
@@ -9,6 +10,7 @@ import { DeckMap, Section, SlideExplanation } from '../models';
   styleUrl: './contents-drawer.css',
 })
 export class ContentsDrawer {
+  protected readonly t = inject(Labels).t; // the labels in the deck's language
   readonly deckMap = input.required<DeckMap>();
   readonly explanations = input.required<SlideExplanation[]>();
   readonly current = input.required<number>(); // slide on screen (0 on opening/closing)

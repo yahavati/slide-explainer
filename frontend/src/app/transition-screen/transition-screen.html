@@ -1,7 +1,7 @@
 @let s = step();
 @switch (s.kind) {
   @case ('start') {
-    <p class="eyebrow">Presentation</p>
+    <p class="eyebrow">{{ t().presentation }}</p>
     <h1>{{ deckMap().deck_title }}</h1>
     @if (s.transition) {
       <p class="lead">{{ s.transition.text }}</p>
@@ -12,34 +12,34 @@
           {{ sec.title }}
           <span class="range">
             @if (sec.first_slide === sec.last_slide) {
-              slide {{ sec.first_slide }}
+              {{ t().slide(sec.first_slide) }}
             } @else {
-              slides {{ sec.first_slide }}–{{ sec.last_slide }}
+              {{ t().slides(sec.first_slide, sec.last_slide) }}
             }
           </span>
         </li>
       }
     </ol>
-    <button (click)="next.emit()">Start <span class="flip">▶</span></button>
+    <button (click)="next.emit()">{{ t().start }} <span class="flip">▶</span></button>
   }
   @case ('section') {
     @if (s.transition.closes_section) {
-      <p class="eyebrow">We finished: {{ s.transition.closes_section }}</p>
+      <p class="eyebrow">{{ t().weFinished(s.transition.closes_section) }}</p>
     }
     <h1>{{ s.transition.opens_section ?? s.section?.title }}</h1>
     <p class="lead">{{ s.transition.text }}</p>
-    <button (click)="next.emit()">Continue <span class="flip">▶</span></button>
+    <button (click)="next.emit()">{{ t().continue }} <span class="flip">▶</span></button>
   }
   @case ('end') {
-    <p class="eyebrow">The end</p>
+    <p class="eyebrow">{{ t().theEnd }}</p>
     <h1>{{ deckMap().deck_title }}</h1>
     @if (s.transition) {
       <p class="lead">{{ s.transition.text }}</p>
     }
     <div class="actions">
-      <button (click)="summary.emit()">Summary</button>
-      <button (click)="quiz.emit()">Quiz</button>
-      <button class="secondary" (click)="next.emit()">Start again ↺</button>
+      <button (click)="summary.emit()">{{ t().summary }}</button>
+      <button (click)="quiz.emit()">{{ t().quiz }}</button>
+      <button class="secondary" (click)="next.emit()">{{ t().startAgain }} ↺</button>
     </div>
   }
 }
