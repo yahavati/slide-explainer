@@ -21,7 +21,17 @@
   } @else if (s.kind === 'slide') {
     <main class="stage">
       <figure class="slide">
-        <img [src]="imageUrl(s.slide.image_path)" [alt]="'Slide ' + s.slide.index" />
+        <img [src]="imageUrl(s.image)" [alt]="'Slide ' + s.slide.index + ', step ' + s.stepNo" />
+        @if (s.stepCount > 1) {
+          <figcaption class="steps">
+            <span class="dots">
+              @for (i of range(s.stepCount); track i) {
+                <i [class.on]="i < s.stepNo"></i>
+              }
+            </span>
+            Step {{ s.stepNo }} of {{ s.stepCount }}
+          </figcaption>
+        }
       </figure>
       <app-explanation-panel
         class="panel"

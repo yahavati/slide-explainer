@@ -49,7 +49,7 @@ const DECK: Deck = {
 
 // The screens of DECK: start, slide-1, slide-2, section-3, slide-3, end
 describe('PresentationPage', () => {
-  async function open(at: string) {
+  async function open(at: string, deck: Deck = DECK) {
     TestBed.configureTestingModule({
       imports: [PresentationPage],
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
@@ -58,7 +58,7 @@ describe('PresentationPage', () => {
     fixture.componentRef.setInput('id', 'abc');
     fixture.componentRef.setInput('at', at);
     fixture.detectChanges();
-    TestBed.inject(HttpTestingController).expectOne(`${API_BASE}/jobs/abc/deck`).flush(DECK);
+    TestBed.inject(HttpTestingController).expectOne(`${API_BASE}/jobs/abc/deck`).flush(deck);
     await fixture.whenStable();
     return fixture;
   }
@@ -101,6 +101,28 @@ describe('PresentationPage', () => {
 
     expect(navigate).not.toHaveBeenCalled();
     fixture.destroy();
+  });
+
+  it('a walkthrough slide shows its step image and "Step 2 of 3"; → goes to step 3', async () => {
+    const walk = { ...slide(2), step_image_paths: ['pages/a.png', 'pages/b.png', 'pages/c.png'] };
+    const fixture = await open('slide-2-2', { ...DECK, slides: [slide(1), walk, slide(3)] });
+    const el: HTMLElement = fixture.nativeElement;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    expect(el.querySelector('img')?.getAttribute('src')).toBe(`${API_BASE}/jobs/abc/files/pages/b.png`);
+    expect(el.querySelector('.steps')?.textContent).toContain('Step 2 of 3');
+    expect(el.querySelectorAll('.dots i.on').length).toBe(2);
+    expect(el.querySelector('h2')?.textContent).toContain('hmax'); // same explanation on every step
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    expect(navigate).toHaveBeenCalledWith(['/deck', 'abc', 'slide-2-3']);
+    fixture.destroy();
+  });
+
+  it('a plain slide has no step line', async () => {
+    const el: HTMLElement = (await open('slide-1')).nativeElement;
+
+    expect(el.querySelector('.steps')).toBeNull();
   });
 
   it('an unknown screen name shows a link to the start', async () => {

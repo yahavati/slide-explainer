@@ -66,6 +66,29 @@ describe('buildSteps', () => {
     expect(steps[5].kind === 'end' && steps[5].transition?.text).toBe('deck_outro');
   });
 
+  it('a slide with several step images gets one screen per image', () => {
+    const walk = { ...slide(2), step_image_paths: ['pages/a.png', 'pages/b.png', 'pages/c.png'] };
+    const steps = buildSteps({ ...DECK, slides: [slide(1), walk, slide(3)], transitions: [] });
+
+    expect(steps.map((s) => s.key)).toEqual([
+      'start',
+      'slide-1',
+      'slide-2',
+      'slide-2-2',
+      'slide-2-3',
+      'slide-3',
+      'end',
+    ]);
+    const third = steps[4];
+    expect(third.kind === 'slide' && [third.image, third.stepNo, third.stepCount]).toEqual([
+      'pages/c.png',
+      3,
+      3,
+    ]);
+    const plain = steps[1];
+    expect(plain.kind === 'slide' && [plain.image, plain.stepCount]).toEqual(['pages/page_001.png', 1]);
+  });
+
   it('still has opening and closing screens when the deck has no transitions', () => {
     const steps = buildSteps({ ...DECK, transitions: [] });
 

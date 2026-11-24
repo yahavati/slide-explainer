@@ -71,7 +71,9 @@ They move forward and back like in PowerPoint.
 A slide with `is_walkthrough=True` (for example, a search tree that grows node by node) plays like an animation:
 - → first steps through `step_image_paths`, then moves to the next slide.
 - ← steps back through the images.
-- The panel shows "Step 5 of 14" with small step dots, and the explanation stays the same while the steps change.
+- Under the image: "Step 5 of 14" with small step dots (blue once seen). The explanation panel
+  stays the same while the steps change.
+- URL: step 1 is `slide-27`, later steps are `slide-27-2` … `slide-27-14`.
 
 Slides with several key-step images (`last_page_missing_text`) work the same way, with fewer steps.
 

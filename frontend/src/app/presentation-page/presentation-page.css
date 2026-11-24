@@ -49,22 +49,52 @@
   grid-template-columns: 3fr 2fr;
 }
 
+/* The image, and under it the step line for walkthroughs. */
 .slide {
   margin: 0;
   padding: 20px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 12px;
   min-height: 0;
 }
 
 .slide img {
   max-width: 100%;
+  min-height: 0; /* lets the image shrink so the step line still fits */
   max-height: 100%;
   object-fit: contain; /* the whole slide fits, never cropped */
   border: 1px solid var(--border);
   border-radius: 6px;
   background: #fff; /* slides are drawn on white, also in dark mode */
+}
+
+.steps {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+/* One small circle per step; blue once seen. */
+.dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border);
+}
+
+.dots i.on {
+  background: var(--accent);
 }
 
 .panel {

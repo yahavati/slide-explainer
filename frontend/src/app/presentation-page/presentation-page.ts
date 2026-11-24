@@ -84,6 +84,11 @@ export class PresentationPage {
     if (event.key === 'ArrowLeft') this.move(-1);
   }
 
+  /** [0, 1, ... n-1], for drawing one dot per step. */
+  protected range(n: number): number[] {
+    return Array.from({ length: n }, (_, i) => i);
+  }
+
   protected imageUrl(path: string): string {
     return this.api.fileUrl(this.id(), path);
   }
