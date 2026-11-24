@@ -1,0 +1,45 @@
+:host {
+  display: block;
+}
+
+p {
+  margin: 0 0 10px;
+  white-space: pre-line; /* single line breaks inside a paragraph stay */
+}
+
+/* No gap after the last block, so the parent decides the spacing. */
+:host > :last-child {
+  margin-bottom: 0;
+}
+
+h2 {
+  margin: 20px 0 8px;
+  font-size: 1.2rem;
+}
+
+h3 {
+  margin: 16px 0 6px;
+  font-size: 1rem;
+}
+
+ul,
+ol {
+  margin: 0 0 10px;
+  padding-inline-start: 20px; /* flips to the right in Hebrew (RTL) */
+}
+
+li {
+  margin-bottom: 4px;
+}
+
+strong {
+  font-weight: 600;
+}
+
+code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.9em;
+}

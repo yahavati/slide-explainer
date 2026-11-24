@@ -16,26 +16,20 @@
 
   @if (stepNote(); as note) {
     <!-- A slide with steps: a short introduction, then the explanation of the image on screen -->
-    @for (p of paragraphs(); track $index) {
-      <p class="intro">{{ p }}</p>
-    }
+    <app-markdown class="intro" [text]="e.explanation" />
     <section class="step-note" aria-live="polite">
       <p class="step-label">Step {{ step() }} of {{ stepCount() }}</p>
-      @for (p of split(note); track $index) {
-        <p>{{ p }}</p>
-      }
+      <app-markdown [text]="note" />
     </section>
   } @else {
-    @for (p of paragraphs(); track $index) {
-      <p>{{ p }}</p>
-    }
+    <app-markdown [text]="e.explanation" />
   }
 
   @if (e.key_points.length) {
     <h3>Key points</h3>
     <ul>
       @for (k of e.key_points; track $index) {
-        <li>{{ k }}</li>
+        <li><app-markdown [text]="k" /></li>
       }
     </ul>
   }
@@ -52,6 +46,8 @@
     </details>
   }
 } @else {
-  <h2><span class="num">Slide {{ slideNumber() }}</span></h2>
+  <h2>
+    <span class="num">Slide {{ slideNumber() }}</span>
+  </h2>
   <p class="muted">This slide has no explanation (it failed in the pipeline).</p>
 }

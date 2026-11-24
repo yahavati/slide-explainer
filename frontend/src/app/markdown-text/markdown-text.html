@@ -1,0 +1,47 @@
+<!-- #inline: one piece of text with bold/code; not shown here, stamped below wherever text appears -->
+<ng-template #inline let-spans>
+  @for (s of spans; track $index) {
+    @switch (s.kind) {
+      @case ('bold') {
+        <strong>{{ s.text }}</strong>
+      }
+      @case ('code') {
+        <code>{{ s.text }}</code>
+      }
+      @default {
+        <span>{{ s.text }}</span>
+      }
+    }
+  }
+</ng-template>
+
+@for (b of blocks(); track $index) {
+  @switch (b.kind) {
+    @case ('heading') {
+      @if (b.level <= 2) {
+        <h2><ng-container *ngTemplateOutlet="inline; context: { $implicit: b.spans }" /></h2>
+      } @else {
+        <h3><ng-container *ngTemplateOutlet="inline; context: { $implicit: b.spans }" /></h3>
+      }
+    }
+    @case ('paragraph') {
+      <p><ng-container *ngTemplateOutlet="inline; context: { $implicit: b.spans }" /></p>
+    }
+    @case ('list') {
+      <!-- ol (numbered) or ul (bullets), the same items -->
+      @if (b.ordered) {
+        <ol>
+          @for (item of b.items; track $index) {
+            <li><ng-container *ngTemplateOutlet="inline; context: { $implicit: item }" /></li>
+          }
+        </ol>
+      } @else {
+        <ul>
+          @for (item of b.items; track $index) {
+            <li><ng-container *ngTemplateOutlet="inline; context: { $implicit: item }" /></li>
+          }
+        </ul>
+      }
+    }
+  }
+}

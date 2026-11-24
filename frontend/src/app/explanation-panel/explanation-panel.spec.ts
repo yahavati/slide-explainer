@@ -34,7 +34,8 @@ describe('ExplanationPanel', () => {
     const el: HTMLElement = render(EXPLANATION).nativeElement;
 
     expect(el.querySelector('h2')?.textContent).toContain('hmax');
-    expect(el.querySelectorAll('p').length).toBe(2); // two paragraphs, no transition line
+    expect(el.querySelectorAll('app-markdown:not(li app-markdown) p').length).toBe(2); // 2 paragraphs
+    expect(el.querySelector('.bridge')).toBeNull(); // no transition line
     expect(el.querySelector('li')?.textContent).toBe('takes the max');
     expect(el.querySelector('dt')?.textContent).toBe('hmax');
   });
@@ -48,14 +49,27 @@ describe('ExplanationPanel', () => {
     expect(el.querySelector('.step-label')?.textContent).toBe('Step 3 of 3');
     expect(el.querySelector('.step-note')?.textContent).toContain('three');
     expect(el.querySelector('.step-note')?.textContent).not.toContain('two');
-    expect(el.querySelectorAll('p.intro').length).toBe(2); // the explanation is the small intro
+    expect(el.querySelectorAll('.intro p').length).toBe(2); // the explanation is the small intro
   });
 
-  it('a step note with blank lines shows as several paragraphs', () => {
-    const el: HTMLElement = render({ ...EXPLANATION, step_notes: ['Setup.\n\n- a\n- b'] })
-      .nativeElement;
+  it('a step note with a list shows a paragraph and the list', () => {
+    const el: HTMLElement = render({
+      ...EXPLANATION,
+      step_notes: ['Setup.\n\n- a\n- b'],
+    }).nativeElement;
 
-    expect(el.querySelectorAll('.step-note p:not(.step-label)').length).toBe(2);
+    expect(el.querySelectorAll('.step-note app-markdown p').length).toBe(1);
+    expect(el.querySelectorAll('.step-note li').length).toBe(2);
+  });
+
+  it('bold in the explanation shows as bold, not as stars', () => {
+    const el: HTMLElement = render({
+      ...EXPLANATION,
+      explanation: 'It is **admissible**.',
+    }).nativeElement;
+
+    expect(el.querySelector('strong')?.textContent).toBe('admissible');
+    expect(el.textContent).not.toContain('**');
   });
 
   it('without step notes (older outputs), shows no step box', () => {

@@ -1,10 +1,12 @@
 import { Component, computed, input, output } from '@angular/core';
 
+import { MarkdownText } from '../markdown-text/markdown-text';
 import { SlideExplanation, Transition } from '../models';
 
 /** The text beside the slide: transition line, title, explanation, key points, terms. */
 @Component({
   selector: 'app-explanation-panel',
+  imports: [MarkdownText],
   templateUrl: './explanation-panel.html',
   styleUrl: './explanation-panel.css',
 })
@@ -17,14 +19,6 @@ export class ExplanationPanel {
 
   // Output: a message to the parent, "go to this slide" (the parent knows how to navigate).
   readonly goTo = output<number>();
-
-  /** The explanation split into paragraphs at blank lines. */
-  protected readonly paragraphs = computed(() => this.split(this.explanation()?.explanation ?? ''));
-
-  /** Text -> paragraphs at blank lines (single line breaks stay, see white-space in the CSS). */
-  protected split(text: string): string[] {
-    return text.split(/\n\s*\n/).filter((p) => p.trim());
-  }
 
   /** The note for the step image on screen, if the explainer wrote step notes. */
   protected readonly stepNote = computed(() => this.explanation()?.step_notes?.[this.step() - 1]);

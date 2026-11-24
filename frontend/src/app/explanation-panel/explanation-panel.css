@@ -44,23 +44,15 @@ h2 {
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
-.step-note p {
-  margin: 0 0 10px;
-  white-space: pre-line; /* "- " list lines in a note stay on their own lines */
-}
-
-.step-note p:last-child {
-  margin-bottom: 0;
-}
-
 /* The short introduction above the step note: secondary, so the note is the focus. */
 .intro {
+  margin-bottom: 16px;
   color: var(--muted);
   font-size: 0.95rem;
 }
 
 .step-label {
-  margin-bottom: 4px !important;
+  margin: 0 0 4px;
   color: var(--accent);
   font-size: 0.8rem;
   font-weight: 500;
