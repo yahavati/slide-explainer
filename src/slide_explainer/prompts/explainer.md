@@ -9,8 +9,13 @@ slide, in order.
 Return a SlideExplanation:
 - `title`: short.
 - `explanation`: plain language at the deck's level: what the slide says, why it matters, and
-  how it connects to the earlier slides you were given. For several step images, walk through
-  the steps in order. For formulas or code, explain them step by step.
+  how it connects to the earlier slides you were given. For formulas or code, explain them
+  step by step. With several images, this is the overview (what the slide is about, the setup
+  and the conclusion); the image-by-image walk goes in `step_notes`, not here.
+- `step_notes`: only with several images: exactly one note per image, in order (as many notes
+  as images). Each note is 1-3 sentences: what this image shows, or what changed since the
+  previous image and why. The student reads each note while looking at that image.
+  With one image: an empty list.
 - `key_points`: 2-5 short takeaways.
 - `terms`: terms defined on THIS slide (empty object if none).
 

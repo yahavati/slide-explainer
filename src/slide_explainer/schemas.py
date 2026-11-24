@@ -51,6 +51,7 @@ class SlideExplanation(BaseModel):
     explanation: str
     key_points: list[str]
     terms: dict[str, str]  # term -> short definition
+    step_notes: list[str] = []  # one note per step image, in order; empty for one image
 
 
 class Review(BaseModel):

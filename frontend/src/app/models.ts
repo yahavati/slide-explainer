@@ -54,6 +54,7 @@ export interface SlideExplanation {
   explanation: string;
   key_points: string[];
   terms: Record<string, string>; // term -> short definition
+  step_notes?: string[]; // one per step image; missing in outputs made before step notes
 }
 
 export interface Transition {

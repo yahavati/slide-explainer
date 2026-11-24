@@ -25,7 +25,8 @@ def build_content(deck_map: DeckMap, explanations: dict[int, SlideExplanation]) 
         for i in range(section.first_slide, section.last_slide + 1):
             if i in explanations:  # a slide that failed in the explainer is skipped
                 e = explanations[i]
-                parts.append(f"--- Slide {i}: {e.title} ---\n{e.explanation}")
+                text = "\n".join([e.explanation, *e.step_notes])
+                parts.append(f"--- Slide {i}: {e.title} ---\n{text}")
         content.append("\n\n".join(parts))
     return content
 

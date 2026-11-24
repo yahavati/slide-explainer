@@ -5,6 +5,8 @@ from slide_explainer.schemas import DeckMap, QuizQuestion, SlideExplanation, Tra
 
 def explanation_lines(e: SlideExplanation) -> list[str]:
     lines = [f"## Slide {e.slide_index}: {e.title}", "", e.explanation, ""]
+    lines += [f"Step {i} (image {i}): {note}" for i, note in enumerate(e.step_notes, 1)]
+    lines += [""] if e.step_notes else []
     lines += [f"- {p}" for p in e.key_points] + [""]
     lines += [f"**{term}**: {meaning}  " for term, meaning in e.terms.items()] + [""]
     return lines

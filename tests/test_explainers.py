@@ -150,3 +150,36 @@ def test_feedback_adds_a_rewrite_request_after_the_normal_input():
     assert content[-1].startswith("--- A fact-checker rejected your previous explanation ---")
     assert "## Slide 3: T" in content[-1]  # the previous explanation
     assert "- says 5 steps; slide shows 4" in content[-1]
+
+
+class StepNotesProvider:
+    """Returns an explanation with the given step notes."""
+
+    def __init__(self, notes: list[str]) -> None:
+        self.notes = notes
+
+    def generate(self, cfg, system, content) -> LLMResponse:
+        answer = json.loads(ANSWER) | {"step_notes": self.notes}
+        return LLMResponse(json.dumps(answer), "claude-opus-5-5", Usage(100, 50))
+
+
+def test_one_step_note_per_image_is_kept():
+    client = LLMClient(CostTracker(), StepNotesProvider(["first", "second"]))
+    e = explain_slide(client, SLIDES[2], DECK_MAP, BY_INDEX)  # slide 3 has 2 step images
+    assert e.step_notes == ["first", "second"]
+    assert e.explanation == "E"
+
+
+def test_wrong_number_of_step_notes_is_merged_into_the_explanation(caplog):
+    client = LLMClient(CostTracker(), StepNotesProvider(["a", "b", "c"]))
+    with caplog.at_level(logging.WARNING):
+        e = explain_slide(client, SLIDES[2], DECK_MAP, BY_INDEX)
+    assert e.step_notes == []
+    assert e.explanation == "E\n\na\n\nb\n\nc"  # nothing is lost
+    assert "slide 3 has 3 step notes for 2 images" in caplog.text
+
+
+def test_step_notes_on_a_one_image_slide_are_merged():
+    client = LLMClient(CostTracker(), StepNotesProvider(["only"]))
+    e = explain_slide(client, SLIDES[0], DECK_MAP, BY_INDEX)
+    assert (e.step_notes, e.explanation) == ([], "E\n\nonly")

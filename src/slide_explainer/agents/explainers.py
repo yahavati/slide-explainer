@@ -91,6 +91,21 @@ def revision_request(previous: SlideExplanation, review: Review) -> str:
     )
 
 
+def check_step_notes(e: SlideExplanation, n_images: int) -> SlideExplanation:
+    """Keep step notes only when there is exactly one per image. Otherwise fold them into the
+    explanation, so nothing is lost; the UI then shows the whole text, as for a plain slide."""
+    if not e.step_notes or (n_images > 1 and len(e.step_notes) == n_images):
+        return e
+    log.warning(
+        "explainer: slide %d has %d step notes for %d images; merged into the explanation",
+        e.slide_index,
+        len(e.step_notes),
+        n_images,
+    )
+    text = "\n\n".join([e.explanation, *e.step_notes])
+    return e.model_copy(update={"explanation": text, "step_notes": []})
+
+
 def explain_slide(
     client: LLMClient,
     slide: Slide,
@@ -109,7 +124,8 @@ def explain_slide(
         content.append(revision_request(*feedback))
     explanation = client.structured(agent, system, content, SlideExplanation)
     # We know which slide we asked about; don't trust the model's number.
-    return explanation.model_copy(update={"slide_index": slide.index})
+    explanation = explanation.model_copy(update={"slide_index": slide.index})
+    return check_step_notes(explanation, len(slide.step_image_paths))
 
 
 def explain_all(

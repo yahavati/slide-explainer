@@ -35,6 +35,28 @@ h2 {
   letter-spacing: 0.05em;
 }
 
+/* The note for the image on screen: tinted, with an accent bar. */
+.step-note {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.step-note p {
+  margin: 0;
+}
+
+.step-label {
+  margin-bottom: 4px !important;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
 h3 {
   margin: 20px 0 6px;
   font-size: 1rem;

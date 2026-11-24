@@ -39,6 +39,23 @@ describe('ExplanationPanel', () => {
     expect(el.querySelector('dt')?.textContent).toBe('hmax');
   });
 
+  it('with step notes, shows the note for the step on screen above the overview', () => {
+    const fixture = render({ ...EXPLANATION, step_notes: ['one', 'two', 'three'] });
+    fixture.componentRef.setInput('step', 3);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+
+    expect(el.querySelector('.step-label')?.textContent).toBe('Step 3 of 3');
+    expect(el.querySelector('.step-note')?.textContent).toContain('three');
+    expect(el.textContent).toContain('First paragraph.'); // the overview stays
+  });
+
+  it('without step notes (older outputs), shows no step box', () => {
+    const el: HTMLElement = render(EXPLANATION).nativeElement;
+
+    expect(el.querySelector('.step-note')).toBeNull();
+  });
+
   it('a return line emits the earlier slide number', () => {
     const fixture = render(EXPLANATION, RETURN);
     let target: number | undefined;
