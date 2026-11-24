@@ -10,12 +10,15 @@ Return a SlideExplanation:
 - `title`: short.
 - `explanation`: plain language at the deck's level: what the slide says, why it matters, and
   how it connects to the earlier slides you were given. For formulas or code, explain them
-  step by step. With several images, this is the overview (what the slide is about, the setup
-  and the conclusion); the image-by-image walk goes in `step_notes`, not here.
+  step by step.
+  With several images: a SHORT introduction instead, at most 3 sentences: what the slide is
+  about and how it connects to the earlier slides. Do not explain the content of the images
+  here; that goes in `step_notes`.
 - `step_notes`: only with several images: exactly one note per image, in order (as many notes
-  as images). Each note is 1-3 sentences: what this image shows, or what changed since the
-  previous image and why. The student reads each note while looking at that image.
-  With one image: an empty list.
+  as images). Each note fully explains what THAT image shows, as long as needed (short "- "
+  lists are fine). Do not repeat what an earlier note already explained; for an image that
+  only adds to the previous one, explain what is new. The student reads each note while
+  looking at that image. With one image: an empty list.
 - `key_points`: 2-5 short takeaways.
 - `terms`: terms defined on THIS slide (empty object if none).
 

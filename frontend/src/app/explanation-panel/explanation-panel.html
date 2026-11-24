@@ -14,16 +14,21 @@
 @if (explanation(); as e) {
   <h2><span class="num">Slide {{ slideNumber() }}</span>{{ e.title }}</h2>
 
-  <!-- First, so it is in view while stepping; the overview below stays the same. -->
   @if (stepNote(); as note) {
+    <!-- A slide with steps: a short introduction, then the explanation of the image on screen -->
+    @for (p of paragraphs(); track $index) {
+      <p class="intro">{{ p }}</p>
+    }
     <section class="step-note" aria-live="polite">
       <p class="step-label">Step {{ step() }} of {{ stepCount() }}</p>
-      <p>{{ note }}</p>
+      @for (p of split(note); track $index) {
+        <p>{{ p }}</p>
+      }
     </section>
-  }
-
-  @for (p of paragraphs(); track $index) {
-    <p>{{ p }}</p>
+  } @else {
+    @for (p of paragraphs(); track $index) {
+      <p>{{ p }}</p>
+    }
   }
 
   @if (e.key_points.length) {

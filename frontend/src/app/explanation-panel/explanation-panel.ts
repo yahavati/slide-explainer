@@ -19,9 +19,12 @@ export class ExplanationPanel {
   readonly goTo = output<number>();
 
   /** The explanation split into paragraphs at blank lines. */
-  protected readonly paragraphs = computed(() =>
-    (this.explanation()?.explanation ?? '').split(/\n\s*\n/).filter((p) => p.trim()),
-  );
+  protected readonly paragraphs = computed(() => this.split(this.explanation()?.explanation ?? ''));
+
+  /** Text -> paragraphs at blank lines (single line breaks stay, see white-space in the CSS). */
+  protected split(text: string): string[] {
+    return text.split(/\n\s*\n/).filter((p) => p.trim());
+  }
 
   /** The note for the step image on screen, if the explainer wrote step notes. */
   protected readonly stepNote = computed(() => this.explanation()?.step_notes?.[this.step() - 1]);

@@ -39,7 +39,7 @@ describe('ExplanationPanel', () => {
     expect(el.querySelector('dt')?.textContent).toBe('hmax');
   });
 
-  it('with step notes, shows the note for the step on screen above the overview', () => {
+  it('with step notes, shows a small intro and only the note for the step on screen', () => {
     const fixture = render({ ...EXPLANATION, step_notes: ['one', 'two', 'three'] });
     fixture.componentRef.setInput('step', 3);
     fixture.detectChanges();
@@ -47,7 +47,15 @@ describe('ExplanationPanel', () => {
 
     expect(el.querySelector('.step-label')?.textContent).toBe('Step 3 of 3');
     expect(el.querySelector('.step-note')?.textContent).toContain('three');
-    expect(el.textContent).toContain('First paragraph.'); // the overview stays
+    expect(el.querySelector('.step-note')?.textContent).not.toContain('two');
+    expect(el.querySelectorAll('p.intro').length).toBe(2); // the explanation is the small intro
+  });
+
+  it('a step note with blank lines shows as several paragraphs', () => {
+    const el: HTMLElement = render({ ...EXPLANATION, step_notes: ['Setup.\n\n- a\n- b'] })
+      .nativeElement;
+
+    expect(el.querySelectorAll('.step-note p:not(.step-label)').length).toBe(2);
   });
 
   it('without step notes (older outputs), shows no step box', () => {

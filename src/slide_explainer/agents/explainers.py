@@ -91,10 +91,21 @@ def revision_request(previous: SlideExplanation, review: Review) -> str:
     )
 
 
+INTRO_MAX_CHARS = 600  # with step notes, the explanation is a short introduction
+
+
 def check_step_notes(e: SlideExplanation, n_images: int) -> SlideExplanation:
     """Keep step notes only when there is exactly one per image. Otherwise fold them into the
     explanation, so nothing is lost; the UI then shows the whole text, as for a plain slide."""
     if not e.step_notes or (n_images > 1 and len(e.step_notes) == n_images):
+        if e.step_notes and len(e.explanation) > INTRO_MAX_CHARS:
+            # Kept as is (nothing is wrong to show), but the steps may repeat the intro.
+            log.warning(
+                "explainer: slide %d introduction is %d chars (> %d) despite step notes",
+                e.slide_index,
+                len(e.explanation),
+                INTRO_MAX_CHARS,
+            )
         return e
     log.warning(
         "explainer: slide %d has %d step notes for %d images; merged into the explanation",

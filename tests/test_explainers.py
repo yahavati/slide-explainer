@@ -183,3 +183,19 @@ def test_step_notes_on_a_one_image_slide_are_merged():
     client = LLMClient(CostTracker(), StepNotesProvider(["only"]))
     e = explain_slide(client, SLIDES[0], DECK_MAP, BY_INDEX)
     assert (e.step_notes, e.explanation) == ([], "E\n\nonly")
+
+
+def test_a_long_introduction_with_step_notes_gives_a_warning(caplog, monkeypatch):
+    long_answer = json.loads(ANSWER) | {"explanation": "x" * 700, "step_notes": ["a", "b"]}
+    monkeypatch.setattr(
+        StepNotesProvider,
+        "generate",
+        lambda self, cfg, system, content: LLMResponse(
+            json.dumps(long_answer), "claude-opus-5-5", Usage(100, 50)
+        ),
+    )
+    client = LLMClient(CostTracker(), StepNotesProvider([]))
+    with caplog.at_level(logging.WARNING):
+        e = explain_slide(client, SLIDES[2], DECK_MAP, BY_INDEX)
+    assert e.step_notes == ["a", "b"]  # kept: the warning only measures
+    assert "slide 3 introduction is 700 chars" in caplog.text

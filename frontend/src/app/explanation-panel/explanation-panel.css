@@ -45,7 +45,18 @@ h2 {
 }
 
 .step-note p {
-  margin: 0;
+  margin: 0 0 10px;
+  white-space: pre-line; /* "- " list lines in a note stay on their own lines */
+}
+
+.step-note p:last-child {
+  margin-bottom: 0;
+}
+
+/* The short introduction above the step note: secondary, so the note is the focus. */
+.intro {
+  color: var(--muted);
+  font-size: 0.95rem;
 }
 
 .step-label {
