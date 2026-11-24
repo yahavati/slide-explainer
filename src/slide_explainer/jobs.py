@@ -1,7 +1,8 @@
 """Job status: one record per uploaded deck, so the web page can show progress.
 
 Locally each job is a job.json file in the job's folder (JobStore). In production DynamoDB
-will implement the same two methods (save, load), and api.py / the handlers stay the same.
+will implement the same methods (save, load, find_reusable), and api.py / the handlers stay
+the same.
 """
 
 import argparse
@@ -27,6 +28,7 @@ class JobStatus(BaseModel):
     total: int = 0  # number of slides (known after extract)
     cost_usd: float = 0.0
     error: str | None = None
+    cache_key: str | None = None  # PDF + pipeline fingerprint (cache.py): finds a reusable job
 
 
 class JobStore:
@@ -50,6 +52,17 @@ class JobStore:
             if not path.is_file():
                 return None
             return JobStatus.model_validate_json(path.read_text(encoding="utf-8"))
+
+    def find_reusable(self, cache_key: str) -> JobStatus | None:
+        """A job for the same deck that is done or still running; a failed one is never reused.
+
+        Locally: read every job.json (a few dozen at most). In DynamoDB: an index on cache_key.
+        """
+        for path in sorted(self.root.glob("*/job.json")):
+            job = self.load(path.parent.name)
+            if job and job.cache_key == cache_key and job.status != "failed":
+                return job
+        return None
 
 
 class ProgressTracker(CostTracker):

@@ -16,6 +16,11 @@ export interface JobStatus {
   error: string | null;
 }
 
+/** POST /upload's answer: a job, plus whether it is an earlier job for the same PDF. */
+export interface UploadResult extends JobStatus {
+  cached: boolean; // true: already explained, nothing new runs (no new cost)
+}
+
 export interface Slide {
   index: number;
   image_path: string; // e.g. "pages/page_001.png" (rewritten by the API)

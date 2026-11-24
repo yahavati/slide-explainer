@@ -100,3 +100,49 @@ def test_files_cannot_leave_the_job_folder(make_client, tmp_path):
 
     assert client.get(f"/jobs/{job_id}/files/..%2Fsecret.env").status_code == 404
     assert client.get(f"/jobs/{job_id}/files/missing.png").status_code == 404
+
+
+def test_same_pdf_twice_runs_once(make_client):
+    runs = []
+
+    def counting(pdf, out_dir, client, on_stage):
+        runs.append(pdf)
+        return fake_pipeline(pdf, out_dir, client, on_stage)
+
+    client = make_client(counting)
+    first = client.post("/upload", files={"file": PDF}).json()
+    second = client.post("/upload", files={"file": PDF}).json()
+
+    assert len(runs) == 1  # no second pipeline run, so no new cost
+    assert first["cached"] is False
+    assert second["cached"] is True and second["job_id"] == first["job_id"]
+    assert second["status"] == "done" and second["cost_usd"] == 0.5  # the first run's cost
+
+
+def test_different_pdf_runs_again(make_client):
+    client = make_client()
+    first = client.post("/upload", files={"file": PDF}).json()
+    other = client.post("/upload", files={"file": ("b.pdf", b"%PDF-1.4 other", "x")}).json()
+
+    assert other["cached"] is False and other["job_id"] != first["job_id"]
+
+
+def test_changed_pipeline_runs_again(make_client, monkeypatch):
+    client = make_client()
+    first = client.post("/upload", files={"file": PDF}).json()
+    # e.g. a prompt was edited: the pipeline fingerprint changes
+    monkeypatch.setattr("slide_explainer.cache.pipeline_version", lambda: "v2")
+    again = client.post("/upload", files={"file": PDF}).json()
+
+    assert again["cached"] is False and again["job_id"] != first["job_id"]
+
+
+def test_failed_job_is_not_reused(make_client):
+    def broken(pdf, out_dir, client, on_stage):
+        raise RuntimeError("model is down")
+
+    client = make_client(broken)
+    first = client.post("/upload", files={"file": PDF}).json()
+    again = client.post("/upload", files={"file": PDF}).json()
+
+    assert again["cached"] is False and again["job_id"] != first["job_id"]

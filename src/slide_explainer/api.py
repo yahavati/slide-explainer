@@ -2,6 +2,7 @@
 
 Endpoints (production has the same ones, behind API Gateway + Lambda):
   POST /upload                       upload a PDF, start the pipeline in the background
+                                     (or return the earlier job for the same PDF: no new cost)
   GET  /jobs/{job_id}                status, stage, progress and cost so far
   GET  /jobs/{job_id}/deck           everything the presentation needs, in one JSON
   GET  /jobs/{job_id}/files/{path}   one output file, e.g. pages/page_001.png
@@ -18,6 +19,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
+from slide_explainer.cache import cache_key
 from slide_explainer.config import OUTPUT_DIR
 from slide_explainer.graph import run_pipeline, save_results
 from slide_explainer.jobs import JobStatus, JobStore, ProgressTracker
@@ -27,6 +29,10 @@ log = logging.getLogger(__name__)
 
 ANGULAR_DEV = "http://localhost:4200"  # the Angular dev server (ng serve)
 JOB_ID = re.compile(r"^[0-9a-f]{32}$")  # uuid4().hex
+
+
+class UploadResult(JobStatus):
+    cached: bool = False  # True: an earlier job for the same PDF, nothing new was run
 
 
 def web_path(path: str) -> str:
@@ -60,15 +66,21 @@ def create_app(root: Path, pipeline=run_pipeline) -> FastAPI:
         tracker.update()
 
     @app.post("/upload")
-    def upload(file: UploadFile, background: BackgroundTasks) -> JobStatus:
+    def upload(file: UploadFile, background: BackgroundTasks) -> UploadResult:
         if not (file.filename or "").lower().endswith(".pdf"):
             raise HTTPException(400, "Please upload a PDF file")
-        job = JobStatus(job_id=uuid.uuid4().hex, status="processing")
+        data = file.file.read()
+        key = cache_key(data)
+        earlier = store.find_reusable(key)  # done, or still running (e.g. a double click)
+        if earlier:
+            log.info("upload matches job %s: reusing it", earlier.job_id)
+            return UploadResult(**earlier.model_dump(), cached=True)
+        job = JobStatus(job_id=uuid.uuid4().hex, status="processing", cache_key=key)
         store.save(job)  # creates the job folder
         pdf = root / job.job_id / "input.pdf"
-        pdf.write_bytes(file.file.read())
+        pdf.write_bytes(data)
         background.add_task(run_job, job, pdf)  # runs after this response is sent
-        return job
+        return UploadResult(**job.model_dump())
 
     @app.get("/jobs/{job_id}")
     def status(job_id: str) -> JobStatus:

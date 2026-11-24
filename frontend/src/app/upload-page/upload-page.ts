@@ -38,6 +38,8 @@ export class UploadPage {
   protected readonly file = signal<File | null>(null);
   protected readonly job = signal<JobStatus | null>(null);
   protected readonly error = signal<string | null>(null);
+  // kept apart from job: polling replaces job, and GET /jobs/{id} has no "cached" field
+  protected readonly cached = signal(false);
   protected readonly stageLabel = computed(() => {
     const stage = this.job()?.stage ?? '';
     return STAGES[stage] ?? stage;
@@ -58,6 +60,7 @@ export class UploadPage {
     this.api.upload(file).subscribe({
       next: (job) => {
         this.job.set(job);
+        this.cached.set(job.cached);
         this.poll(job.job_id);
       },
       error: () => this.error.set('Upload failed. Is the server running (uv run slide-api)?'),

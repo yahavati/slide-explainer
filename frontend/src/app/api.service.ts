@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { Deck, JobStatus } from './models';
+import { Deck, JobStatus, UploadResult } from './models';
 
 /** The FastAPI server (api.py). In production (week 7) this becomes the API Gateway address. */
 export const API_BASE = 'http://localhost:8000';
@@ -13,10 +13,10 @@ export class ApiService {
   private readonly http = inject(HttpClient);
 
   /** Upload a PDF; the server starts the pipeline and returns the new job. */
-  upload(file: File): Observable<JobStatus> {
+  upload(file: File): Observable<UploadResult> {
     const form = new FormData();
     form.append('file', file); // the parameter name FastAPI expects (file: UploadFile)
-    return this.http.post<JobStatus>(`${API_BASE}/upload`, form);
+    return this.http.post<UploadResult>(`${API_BASE}/upload`, form);
   }
 
   job(jobId: string): Observable<JobStatus> {

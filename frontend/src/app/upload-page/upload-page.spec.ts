@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { API_BASE } from '../api.service';
 import { UploadPage } from './upload-page';
@@ -14,7 +15,7 @@ describe('UploadPage', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [UploadPage],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
   });
 
@@ -45,6 +46,7 @@ describe('UploadPage', () => {
       total: 10,
       cost_usd: 0.25,
       error: null,
+      cached: false,
     });
     await fixture.whenStable();
 
@@ -52,5 +54,32 @@ describe('UploadPage', () => {
     expect(text).toContain('Explaining slides');
     expect(text).toContain('3 / 10 slides explained');
     expect(text).toContain('$0.25');
+  });
+
+  it('says when the PDF was already explained', async () => {
+    const fixture = TestBed.createComponent(UploadPage);
+    const page = fixture.componentInstance as any;
+    const server = TestBed.inject(HttpTestingController);
+
+    page.pick(fileList(new File(['%PDF'], 'deck.pdf')));
+    page.start();
+    const done = {
+      job_id: 'abc',
+      status: 'done',
+      stage: 'done',
+      done: 10,
+      total: 10,
+      cost_usd: 1.4,
+      error: null,
+    };
+    server.expectOne(`${API_BASE}/upload`).flush({ ...done, cached: true });
+    await new Promise((r) => setTimeout(r)); // let the poll timer fire once
+    server.expectOne(`${API_BASE}/jobs/abc`).flush(done); // the poll's answer has no "cached"
+    await fixture.whenStable();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('no new cost');
+    expect(text).not.toContain('Cost so far');
+    expect(text).toContain('Open presentation');
   });
 });
