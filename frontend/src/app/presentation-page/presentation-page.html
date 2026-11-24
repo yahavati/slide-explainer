@@ -56,15 +56,17 @@
   }
 
   <footer class="nav">
-    <button (click)="move(-1)" [disabled]="position() <= 0">◀ Previous</button>
+    <button (click)="move(-1)" [disabled]="position() <= 0">
+      <span class="flip">◀</span> Previous
+    </button>
     <progress [value]="position() + 1" [max]="steps().length"></progress>
-    <span class="count">
+    <span class="count ltr">
       @if (s?.kind === 'slide') {
         {{ n() }} / {{ total() }}
       }
     </span>
     <button (click)="move(1)" [disabled]="position() < 0 || position() >= steps().length - 1">
-      Next ▶
+      Next <span class="flip">▶</span>
     </button>
   </footer>
 

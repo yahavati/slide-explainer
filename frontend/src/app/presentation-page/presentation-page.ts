@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../api.service';
 import { ContentsDrawer } from '../contents-drawer/contents-drawer';
 import { DeckTabs } from '../deck-tabs/deck-tabs';
+import { textDirection } from '../direction';
 import { ExplanationPanel } from '../explanation-panel/explanation-panel';
 import { Deck } from '../models';
 import { buildSteps } from '../steps';
@@ -20,7 +21,10 @@ import { TransitionScreen } from '../transition-screen/transition-screen';
   imports: [ContentsDrawer, DeckTabs, ExplanationPanel, RouterLink, TransitionScreen],
   templateUrl: './presentation-page.html',
   styleUrl: './presentation-page.css',
-  host: { '(document:keydown)': 'onKey($event)' }, // listen to the keyboard on the whole page
+  host: {
+    '(document:keydown)': 'onKey($event)', // listen to the keyboard on the whole page
+    '[attr.dir]': 'dir()',
+  },
 })
 export class PresentationPage {
   readonly id = input.required<string>(); // :id from the URL
@@ -31,6 +35,8 @@ export class PresentationPage {
 
   /** Loaded once per job; moving between screens changes only `at`, so no new download. */
   protected readonly deck = httpResource<Deck>(() => this.api.deckUrl(this.id()));
+  /** 'rtl' for a Hebrew deck: set on this page's tag, so everything inside follows. */
+  protected readonly dir = computed(() => textDirection(this.deck.value()));
 
   protected readonly steps = computed(() => {
     const d = this.deck.value();
@@ -92,8 +98,11 @@ export class PresentationPage {
 
   protected onKey(event: KeyboardEvent): void {
     if (event.key === 'Escape') this.contentsOpen.set(false);
-    if (event.key === 'ArrowRight') this.move(1);
-    if (event.key === 'ArrowLeft') this.move(-1);
+    // In Hebrew the deck reads right-to-left, so the left arrow goes forward.
+    const [forward, back] =
+      this.dir() === 'rtl' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowRight', 'ArrowLeft'];
+    if (event.key === forward) this.move(1);
+    if (event.key === back) this.move(-1);
   }
 
   /** [0, 1, ... n-1], for drawing one dot per step. */

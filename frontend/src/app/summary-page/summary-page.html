@@ -1,5 +1,7 @@
 <header class="bar">
-  <a class="back" [routerLink]="['/deck', id(), 'start']">◀ Presentation</a>
+  <a class="back" [routerLink]="['/deck', id(), 'start']"
+    ><span class="flip">◀</span> Presentation</a
+  >
   <app-deck-tabs [id]="id()" />
 </header>
 

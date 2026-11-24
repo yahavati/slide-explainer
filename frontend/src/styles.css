@@ -45,3 +45,15 @@ button {
   font: inherit;
   cursor: pointer;
 }
+
+/* Arrows like ▶ point the other way in Hebrew (right-to-left) pages. */
+[dir='rtl'] .flip {
+  display: inline-block;
+  transform: scaleX(-1);
+}
+
+/* Numbers like "12 / 33" stay left-to-right inside Hebrew text. */
+.ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}

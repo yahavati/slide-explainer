@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 
 import { ApiService } from '../api.service';
 import { DeckTabs } from '../deck-tabs/deck-tabs';
+import { textDirection } from '../direction';
 import { MarkdownText } from '../markdown-text/markdown-text';
 import { Deck } from '../models';
 
@@ -15,6 +16,7 @@ import { Deck } from '../models';
   selector: 'app-quiz-page',
   imports: [DeckTabs, MarkdownText, RouterLink],
   templateUrl: './quiz-page.html',
+  host: { '[attr.dir]': 'dir()' }, // 'rtl' for a Hebrew deck
   styleUrl: './quiz-page.css',
 })
 export class QuizPage {
@@ -23,6 +25,8 @@ export class QuizPage {
   private readonly api = inject(ApiService);
 
   protected readonly deck = httpResource<Deck>(() => this.api.deckUrl(this.id()));
+  /** 'rtl' for a Hebrew deck: set on this page's tag, so everything inside follows. */
+  protected readonly dir = computed(() => textDirection(this.deck.value()));
   protected readonly quiz = computed(() => this.deck.value()?.quiz ?? []);
 
   /** This round's questions (indexes into quiz): all of them, or only the wrong ones. */

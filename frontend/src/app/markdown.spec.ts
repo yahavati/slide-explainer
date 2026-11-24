@@ -53,6 +53,16 @@ describe('parseInline', () => {
     ]);
   });
 
+  it('finds Hebrew slide mentions', () => {
+    expect(parseInline('כמו בשקופית 4 ו(שקופיות 1–2)')).toEqual([
+      { kind: 'text', text: 'כמו ב' },
+      { kind: 'slide', text: 'שקופית 4', slide: 4 },
+      { kind: 'text', text: ' ו(' },
+      { kind: 'slide', text: 'שקופיות 1–2', slide: 1 },
+      { kind: 'text', text: ')' },
+    ]);
+  });
+
   it('a lone star stays text', () => {
     expect(parseInline('A* and h*')).toEqual([{ kind: 'text', text: 'A* and h*' }]);
   });

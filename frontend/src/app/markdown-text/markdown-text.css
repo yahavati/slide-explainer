@@ -42,6 +42,8 @@ code {
   background: color-mix(in srgb, var(--text) 8%, transparent);
   font-family: ui-monospace, Consolas, monospace;
   font-size: 0.9em;
+  direction: ltr; /* code reads left-to-right, also inside Hebrew text */
+  unicode-bidi: isolate;
 }
 
 /* "slide 4": a link back into the presentation */

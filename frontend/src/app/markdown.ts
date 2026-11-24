@@ -17,7 +17,8 @@ export type Block =
 const HEADING = /^(#{1,6})\s+(.*)$/;
 const BULLET = /^\s*[-*]\s+(.*)$/;
 const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;
-const SLIDE_REF = /^[Ss]lides? (\d+)/; // "slide 4", "Slides 1–2" (a range opens its first slide)
+// "slide 4", "Slides 1–2", Hebrew "שקופית 4", "שקופיות 1–2" (a range opens its first slide)
+const SLIDE_REF = /^(?:[Ss]lides?|שקופי(?:ת|ות)) (\d+)/;
 
 export function parseMarkdown(text: string): Block[] {
   const blocks: Block[] = [];
@@ -51,8 +52,10 @@ export function parseMarkdown(text: string): Block[] {
 /** "a **b** `c` (slide 4)" -> text "a ", bold "b", text " ", code "c", text " (", slide 4, ")". */
 export function parseInline(text: string): Inline[] {
   // A capture group in split() keeps the matches: ["a ", "**b**", " ", "`c`"]
+  // (\b means "word edge", but JavaScript counts only English letters as word letters,
+  // so the Hebrew word has no \b; "שקופית" can't appear inside another word anyway.)
   return text
-    .split(/(\*\*[^*]+\*\*|`[^`]+`|\b[Ss]lides? \d+(?:\s*[–-]\s*\d+)?)/)
+    .split(/(\*\*[^*]+\*\*|`[^`]+`|(?:\b[Ss]lides?|שקופי(?:ת|ות)) \d+(?:\s*[–-]\s*\d+)?)/)
     .filter((part) => part)
     .map((part): Inline => {
       if (/^\*\*[^*]+\*\*$/.test(part)) return { kind: 'bold', text: part.slice(2, -2) };

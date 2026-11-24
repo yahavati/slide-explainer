@@ -20,7 +20,7 @@
         </li>
       }
     </ol>
-    <button (click)="next.emit()">Start ▶</button>
+    <button (click)="next.emit()">Start <span class="flip">▶</span></button>
   }
   @case ('section') {
     @if (s.transition.closes_section) {
@@ -28,7 +28,7 @@
     }
     <h1>{{ s.transition.opens_section ?? s.section?.title }}</h1>
     <p class="lead">{{ s.transition.text }}</p>
-    <button (click)="next.emit()">Continue ▶</button>
+    <button (click)="next.emit()">Continue <span class="flip">▶</span></button>
   }
   @case ('end') {
     <p class="eyebrow">The end</p>

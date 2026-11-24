@@ -1,5 +1,7 @@
 <header class="bar">
-  <a class="back" [routerLink]="['/deck', id(), 'start']">◀ Presentation</a>
+  <a class="back" [routerLink]="['/deck', id(), 'start']"
+    ><span class="flip">◀</span> Presentation</a
+  >
   <app-deck-tabs [id]="id()" />
 </header>
 
@@ -50,12 +52,16 @@
             }
           </p>
           <button class="primary" (click)="nextQuestion()">
-            {{ pos() === round().length - 1 ? 'See my score' : 'Next question ▶' }}
+            @if (pos() === round().length - 1) {
+              See my score
+            } @else {
+              Next question <span class="flip">▶</span>
+            }
           </button>
         </section>
       }
     } @else {
-      <h1 class="score">{{ score() }} / {{ quiz().length }}</h1>
+      <h1 class="score ltr">{{ score() }} / {{ quiz().length }}</h1>
       <p>{{ wrong().length ? 'Questions answered right.' : 'All correct. Well done!' }}</p>
       <div class="actions">
         @if (wrong().length) {

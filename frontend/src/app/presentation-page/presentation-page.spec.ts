@@ -30,9 +30,7 @@ const DECK: Deck = {
     depends_on: {},
   },
   slides: [slide(1), slide(2), slide(3)],
-  explanations: [
-    { slide_index: 2, title: 'hmax', explanation: 'text', key_points: [], terms: {} },
-  ],
+  explanations: [{ slide_index: 2, title: 'hmax', explanation: 'text', key_points: [], terms: {} }],
   transitions: [
     {
       before_slide: 3,
@@ -63,6 +61,26 @@ describe('PresentationPage', () => {
     return fixture;
   }
 
+  it('a Hebrew deck is right-to-left: dir on the page, the left arrow goes forward', async () => {
+    const hebrew: Deck = {
+      ...DECK,
+      slides: DECK.slides.map((s) => ({ ...s, raw_text: 'חיפוש מיודע' })),
+    };
+    const fixture = await open('slide-2', hebrew);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const el: HTMLElement = fixture.nativeElement;
+
+    expect(el.getAttribute('dir')).toBe('rtl');
+    expect(el.querySelector('.count')?.classList).toContain('ltr'); // "2 / 3" never flips
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+    expect(navigate).toHaveBeenCalledWith(['/deck', 'abc', 'section-3']);
+  });
+
+  it('an English deck is left-to-right', async () => {
+    expect((await open('slide-2')).nativeElement.getAttribute('dir')).toBe('ltr');
+  });
+
   it('a slide screen shows the image, explanation, section and counter', async () => {
     const el: HTMLElement = (await open('slide-2')).nativeElement;
 
@@ -89,7 +107,10 @@ describe('PresentationPage', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
 
-    expect(navigate.mock.calls).toEqual([[['/deck', 'abc', 'section-3']], [['/deck', 'abc', 'end']]]);
+    expect(navigate.mock.calls).toEqual([
+      [['/deck', 'abc', 'section-3']],
+      [['/deck', 'abc', 'end']],
+    ]);
     fixture.destroy();
   });
 
@@ -109,7 +130,9 @@ describe('PresentationPage', () => {
     const el: HTMLElement = fixture.nativeElement;
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-    expect(el.querySelector('img')?.getAttribute('src')).toBe(`${API_BASE}/jobs/abc/files/pages/b.png`);
+    expect(el.querySelector('img')?.getAttribute('src')).toBe(
+      `${API_BASE}/jobs/abc/files/pages/b.png`,
+    );
     expect(el.querySelector('.steps')?.textContent).toContain('Step 2 of 3');
     expect(el.querySelectorAll('.dots i.on').length).toBe(2);
     expect(el.querySelector('h2')?.textContent).toContain('hmax'); // same explanation on every step

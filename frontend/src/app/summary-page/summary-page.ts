@@ -1,9 +1,10 @@
 import { httpResource } from '@angular/common/http';
-import { Component, inject, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { ApiService } from '../api.service';
 import { DeckTabs } from '../deck-tabs/deck-tabs';
+import { textDirection } from '../direction';
 import { MarkdownText } from '../markdown-text/markdown-text';
 import { Deck } from '../models';
 
@@ -12,6 +13,7 @@ import { Deck } from '../models';
   selector: 'app-summary-page',
   imports: [DeckTabs, MarkdownText, RouterLink],
   templateUrl: './summary-page.html',
+  host: { '[attr.dir]': 'dir()' }, // 'rtl' for a Hebrew deck
   styleUrl: './summary-page.css',
 })
 export class SummaryPage {
@@ -22,6 +24,8 @@ export class SummaryPage {
 
   /** Its own download of the deck, so this page also works when opened directly. */
   protected readonly deck = httpResource<Deck>(() => this.api.deckUrl(this.id()));
+  /** 'rtl' for a Hebrew deck: set on this page's tag, so everything inside follows. */
+  protected readonly dir = computed(() => textDirection(this.deck.value()));
 
   protected goToSlide(n: number): void {
     this.router.navigate(['/deck', this.id(), `slide-${n}`]);
