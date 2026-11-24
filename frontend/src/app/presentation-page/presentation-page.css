@@ -24,6 +24,22 @@
   border-bottom: 1px solid var(--border);
 }
 
+/* ☰ opens the Contents drawer */
+.menu {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.menu:hover {
+  border-color: var(--accent);
+}
+
 .home {
   color: var(--accent);
   font-weight: 700;

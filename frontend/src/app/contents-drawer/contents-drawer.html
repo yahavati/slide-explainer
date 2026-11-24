@@ -1,0 +1,23 @@
+<div class="backdrop" (click)="close.emit()"></div>
+<nav class="drawer" aria-label="Contents">
+  <header>
+    <h2>Contents</h2>
+    <button class="x" (click)="close.emit()" aria-label="Close contents">✕</button>
+  </header>
+  @for (sec of deckMap().sections; track sec.first_slide) {
+    <h3>{{ sec.title }}</h3>
+    <ol>
+      @for (n of slides(sec); track n) {
+        <li>
+          <button
+            [class.current]="n === current()"
+            [attr.aria-current]="n === current() ? 'page' : null"
+            (click)="pick.emit(n)"
+          >
+            <span class="num">{{ n }}</span>{{ titles().get(n) ?? 'Slide ' + n }}
+          </button>
+        </li>
+      }
+    </ol>
+  }
+</nav>

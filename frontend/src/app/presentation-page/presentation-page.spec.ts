@@ -125,6 +125,36 @@ describe('PresentationPage', () => {
     expect(el.querySelector('.steps')).toBeNull();
   });
 
+  it('☰ opens the Contents drawer; picking slide 3 goes there and closes it', async () => {
+    const fixture = await open('slide-1');
+    const el: HTMLElement = fixture.nativeElement;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    expect(el.querySelector('app-contents-drawer')).toBeNull();
+    el.querySelector<HTMLButtonElement>('.menu')?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-contents-drawer')).not.toBeNull();
+
+    el.querySelectorAll<HTMLButtonElement>('app-contents-drawer li button')[2].click();
+    fixture.detectChanges();
+    expect(navigate).toHaveBeenCalledWith(['/deck', 'abc', 'slide-3']);
+    expect(el.querySelector('app-contents-drawer')).toBeNull();
+    fixture.destroy();
+  });
+
+  it('Esc closes the Contents drawer', async () => {
+    const fixture = await open('slide-1');
+    const el: HTMLElement = fixture.nativeElement;
+
+    el.querySelector<HTMLButtonElement>('.menu')?.click();
+    fixture.detectChanges();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    expect(el.querySelector('app-contents-drawer')).toBeNull();
+    fixture.destroy();
+  });
+
   it('an unknown screen name shows a link to the start', async () => {
     const el: HTMLElement = (await open('slide-99')).nativeElement;
 

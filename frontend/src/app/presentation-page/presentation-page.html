@@ -7,6 +7,7 @@
   </p>
 } @else if (deck.value(); as d) {
   <header class="bar">
+    <button class="menu" (click)="contentsOpen.set(true)" aria-label="Contents">☰</button>
     <a routerLink="/" class="home">Slide Explainer</a>
     <span class="deck-title">{{ d.deck_map.deck_title }}</span>
     <span class="section">{{ section()?.title }}</span>
@@ -62,4 +63,14 @@
       Next ▶
     </button>
   </footer>
+
+  @if (contentsOpen()) {
+    <app-contents-drawer
+      [deckMap]="d.deck_map"
+      [explanations]="d.explanations"
+      [current]="n()"
+      (pick)="pickFromContents($event)"
+      (close)="contentsOpen.set(false)"
+    />
+  }
 }

@@ -1,0 +1,97 @@
+/* A dark layer over the page; clicking it closes the drawer. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.35);
+  z-index: 10;
+}
+
+/* Pinned to the window's start side (left; right in Hebrew), scrolls on its own. */
+.drawer {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: min(360px, 100%);
+  overflow-y: auto;
+  padding: 16px 12px 24px;
+  background: var(--surface);
+  border-inline-end: 1px solid var(--border);
+  box-shadow: 0 0 24px rgb(0 0 0 / 0.2);
+  z-index: 11;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+h3 {
+  margin: 18px 8px 6px;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.x {
+  border: none;
+  background: none;
+  font-size: 1.1rem;
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+
+li button {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  border: none;
+  border-inline-start: 3px solid transparent;
+  border-radius: 4px;
+  background: none;
+  text-align: start;
+  line-height: 1.35;
+}
+
+li button:hover,
+.x:hover {
+  background: var(--bg);
+}
+
+/* The slide on screen: light blue, with a blue bar on its edge. */
+li button.current {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-inline-start-color: var(--accent);
+  font-weight: 500;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.num {
+  min-width: 2ch;
+  color: var(--muted);
+  text-align: end;
+}

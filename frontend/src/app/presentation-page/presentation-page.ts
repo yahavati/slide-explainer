@@ -1,8 +1,9 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { ApiService } from '../api.service';
+import { ContentsDrawer } from '../contents-drawer/contents-drawer';
 import { ExplanationPanel } from '../explanation-panel/explanation-panel';
 import { Deck } from '../models';
 import { buildSteps } from '../steps';
@@ -15,7 +16,7 @@ import { TransitionScreen } from '../transition-screen/transition-screen';
  */
 @Component({
   selector: 'app-presentation-page',
-  imports: [ExplanationPanel, RouterLink, TransitionScreen],
+  imports: [ContentsDrawer, ExplanationPanel, RouterLink, TransitionScreen],
   templateUrl: './presentation-page.html',
   styleUrl: './presentation-page.css',
   host: { '(document:keydown)': 'onKey($event)' }, // listen to the keyboard on the whole page
@@ -58,6 +59,9 @@ export class PresentationPage {
       ?.deck_map.sections.find((s) => s.first_slide <= this.n() && this.n() <= s.last_slide),
   );
 
+  /** Is the ☰ Contents drawer open? */
+  protected readonly contentsOpen = signal(false);
+
   /** Move by screens (-1 back, +1 forward); ignored past the first or last screen. */
   protected move(by: number): void {
     const target = this.steps()[this.position() + by];
@@ -73,6 +77,12 @@ export class PresentationPage {
     this.open(`slide-${n}`);
   }
 
+  /** A slide was clicked in the Contents drawer. */
+  protected pickFromContents(n: number): void {
+    this.contentsOpen.set(false);
+    this.goToSlide(n);
+  }
+
   /** Start ▶ / Continue ▶ / Start again ↺ */
   protected screenButton(): void {
     if (this.step()?.kind === 'end') this.open('start');
@@ -80,6 +90,7 @@ export class PresentationPage {
   }
 
   protected onKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape') this.contentsOpen.set(false);
     if (event.key === 'ArrowRight') this.move(1);
     if (event.key === 'ArrowLeft') this.move(-1);
   }
