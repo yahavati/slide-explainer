@@ -265,4 +265,7 @@ def test_done_job_lists_what_is_missing(make_client):
     status = client.get(f"/jobs/{job_id}").json()
 
     assert status["status"] == "done"
-    assert status["warnings"] == ["The quiz could not be written."]
+    assert status["warnings"] == [
+        "1 slide has no explanation (slide 1).",  # the fake pipeline explains nothing
+        "The quiz could not be written.",
+    ]
