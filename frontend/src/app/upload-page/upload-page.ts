@@ -1,4 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -21,6 +22,15 @@ const STAGES: Record<string, string> = {
   quiz: 'Writing the quiz',
   done: 'Done',
 };
+
+/** What to tell the user when POST /upload fails. */
+function uploadError(err: HttpErrorResponse): string {
+  if (err.status === 400 && typeof err.error?.detail === 'string') {
+    return err.error.detail; // the server's reason: empty, not a PDF, too big, locked
+  }
+  if (err.status === 0) return 'Could not reach the server. Is it running (uv run slide-api)?';
+  return 'Upload failed. Please try again.';
+}
 
 const POLL_MS = 2000; // how often to ask the server for the job status
 
@@ -63,8 +73,16 @@ export class UploadPage {
         this.cached.set(job.cached);
         this.poll(job.job_id);
       },
-      error: () => this.error.set('Upload failed. Is the server running (uv run slide-api)?'),
+      error: (err: HttpErrorResponse) => this.error.set(uploadError(err)),
     });
+  }
+
+  /** Back to the empty upload form, e.g. after a failed job. */
+  protected reset(): void {
+    this.job.set(null);
+    this.file.set(null);
+    this.cached.set(false);
+    this.error.set(null);
   }
 
   /** Ask for the status every POLL_MS until the job is done or failed. */

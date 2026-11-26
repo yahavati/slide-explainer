@@ -29,10 +29,18 @@
     }
     @if (j.status === 'done') {
       <p class="ok">Done!</p>
+      @if (j.warnings?.length) {
+        <ul class="warnings">
+          @for (w of j.warnings; track w) {
+            <li>{{ w }}</li>
+          }
+        </ul>
+      }
       <a class="primary" [routerLink]="['/deck', j.job_id]">Open presentation</a>
     }
     @if (j.status === 'failed') {
-      <p class="err">Failed: {{ j.error }}</p>
+      <p class="err">{{ j.error }}</p>
+      <button class="primary" (click)="reset()">Try another upload</button>
     }
   }
 

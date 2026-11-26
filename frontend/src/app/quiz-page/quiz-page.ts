@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { ApiService } from '../api.service';
 import { DeckTabs } from '../deck-tabs/deck-tabs';
 import { textDirection } from '../direction';
+import { errorStatus } from '../load-error';
 import { MarkdownText } from '../markdown-text/markdown-text';
 import { Deck } from '../models';
 import { Labels } from '../ui-text';
@@ -28,7 +29,10 @@ export class QuizPage {
 
   protected readonly deck = httpResource<Deck>(() => this.api.deckUrl(this.id()));
   /** 'rtl' for a Hebrew deck: set on this page's tag, so everything inside follows. */
-  protected readonly dir = computed(() => textDirection(this.deck.value()));
+  // value() throws while the request is in an error state; hasValue() is false then
+  private readonly loaded = computed(() => (this.deck.hasValue() ? this.deck.value() : undefined));
+  protected readonly dir = computed(() => textDirection(this.loaded()));
+  protected readonly loadStatus = computed(() => errorStatus(this.deck.error()));
   private readonly labels = inject(Labels);
   protected readonly t = this.labels.t;
 
@@ -36,7 +40,7 @@ export class QuizPage {
     // an effect runs again whenever a signal it reads changes: here, when the deck arrives
     effect(() => this.labels.dir.set(this.dir()));
   }
-  protected readonly quiz = computed(() => this.deck.value()?.quiz ?? []);
+  protected readonly quiz = computed(() => this.loaded()?.quiz ?? []);
 
   /** This round's questions (indexes into quiz): all of them, or only the wrong ones. */
   protected readonly order = signal<number[] | null>(null); // null = all, in order

@@ -14,7 +14,7 @@ export interface UiText {
   download: string;
   // loading and errors
   loading: string;
-  loadError: string;
+  loadError: (status: number) => string; // status from errorStatus()
   backToUpload: string;
   noSuchPage: string;
   goToStart: string;
@@ -47,6 +47,7 @@ export interface UiText {
   retryWrong: (count: number) => string;
   startOver: string;
   noQuiz: string;
+  noSummary: string;
 }
 
 const EN: UiText = {
@@ -58,7 +59,14 @@ const EN: UiText = {
   chat: 'Chat',
   download: 'Download .md',
   loading: 'Loading…',
-  loadError: 'Could not load this deck. Is the server running (uv run slide-api)?',
+  loadError: (status) =>
+    status === 404
+      ? 'There is no such deck.'
+      : status === 409
+        ? 'This deck is not ready: it is still being explained, or its run failed.'
+        : status === 0
+          ? 'Could not reach the server. Is it running (uv run slide-api)?'
+          : 'Could not load this deck.',
   backToUpload: 'Back to upload',
   noSuchPage: 'No such page in this deck.',
   goToStart: 'Go to the start',
@@ -88,6 +96,7 @@ const EN: UiText = {
   retryWrong: (c) => `Try the wrong ones again (${c})`,
   startOver: 'Start over',
   noQuiz: 'This deck has no quiz.',
+  noSummary: 'This deck has no summary (writing it failed).',
 };
 
 const HE: UiText = {
@@ -99,7 +108,14 @@ const HE: UiText = {
   chat: 'צ׳אט',
   download: 'הורדה (Markdown)',
   loading: 'טוען…',
-  loadError: 'לא ניתן לטעון את המצגת. האם השרת פועל (uv run slide-api)?',
+  loadError: (status) =>
+    status === 404
+      ? 'אין מצגת כזו.'
+      : status === 409
+        ? 'המצגת עוד לא מוכנה: היא עדיין בהסבר, או שההרצה נכשלה.'
+        : status === 0
+          ? 'אין חיבור לשרת. האם הוא פועל (uv run slide-api)?'
+          : 'לא ניתן לטעון את המצגת.',
   backToUpload: 'חזרה להעלאה',
   noSuchPage: 'אין עמוד כזה במצגת.',
   goToStart: 'לתחילת המצגת',
@@ -129,6 +145,7 @@ const HE: UiText = {
   retryWrong: (c) => `לנסות שוב את השגויות (${c})`,
   startOver: 'להתחיל מחדש',
   noQuiz: 'למצגת הזו אין בוחן.',
+  noSummary: 'למצגת הזו אין סיכום (כתיבתו נכשלה).',
 };
 
 /** Both sets, for the test that checks they have the same labels. */

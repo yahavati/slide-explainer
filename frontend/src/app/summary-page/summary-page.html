@@ -8,11 +8,15 @@
 @if (deck.isLoading()) {
   <p class="center">{{ t().loading }}</p>
 } @else if (deck.error()) {
-  <p class="center err">{{ t().loadError }}</p>
+  <p class="center err">{{ t().loadError(loadStatus()) }}</p>
 } @else if (deck.value(); as d) {
   <main class="page">
     <p class="eyebrow">{{ t().summary }}</p>
     <h1>{{ d.deck_map.deck_title }}</h1>
-    <app-markdown [text]="d.summary" [links]="true" (slide)="goToSlide($event)" />
+    @if (d.summary.trim()) {
+      <app-markdown [text]="d.summary" [links]="true" (slide)="goToSlide($event)" />
+    } @else {
+      <p class="none">{{ t().noSummary }}</p>
+    }
   </main>
 }

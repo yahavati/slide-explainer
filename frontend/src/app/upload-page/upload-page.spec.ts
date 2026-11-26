@@ -56,6 +56,41 @@ describe('UploadPage', () => {
     expect(text).toContain('$0.25');
   });
 
+  it("shows the server's reason when it refuses the file", async () => {
+    const fixture = TestBed.createComponent(UploadPage);
+    const page = fixture.componentInstance as any;
+    const server = TestBed.inject(HttpTestingController);
+
+    page.pick(fileList(new File(['%PDF'], 'deck.pdf')));
+    page.start();
+    server
+      .expectOne(`${API_BASE}/upload`)
+      .flush({ detail: 'This PDF is password-protected.' }, { status: 400, statusText: 'Bad' });
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.textContent).toContain('This PDF is password-protected.');
+  });
+
+  it('lists the warnings of a finished deck', async () => {
+    const fixture = TestBed.createComponent(UploadPage);
+    const page = fixture.componentInstance as any;
+
+    page.job.set({
+      job_id: 'abc',
+      status: 'done',
+      stage: 'done',
+      done: 3,
+      total: 3,
+      cost_usd: 1,
+      error: null,
+      warnings: ['The quiz could not be written.'],
+    });
+    await fixture.whenStable();
+
+    const items = fixture.nativeElement.querySelectorAll('.warnings li');
+    expect([...items].map((li: any) => li.textContent)).toEqual(['The quiz could not be written.']);
+  });
+
   it('says when the PDF was already explained', async () => {
     const fixture = TestBed.createComponent(UploadPage);
     const page = fixture.componentInstance as any;

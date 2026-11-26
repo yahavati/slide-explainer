@@ -14,6 +14,7 @@ export interface JobStatus {
   total: number; // number of slides (0 until extraction finishes)
   cost_usd: number;
   error: string | null;
+  warnings?: string[]; // a done job with parts missing, e.g. a failed summary
 }
 
 /** POST /upload's answer: a job, plus whether it is an earlier job for the same PDF. */

@@ -75,3 +75,14 @@ progress {
     padding: 20px;
   }
 }
+
+/* parts missing from a finished deck: worth knowing, not an error */
+.warnings {
+  margin: 0 auto 16px;
+  padding: 12px 16px 12px 32px;
+  max-width: 420px;
+  text-align: start;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}

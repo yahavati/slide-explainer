@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../api.service';
 import { DeckTabs } from '../deck-tabs/deck-tabs';
 import { textDirection } from '../direction';
+import { errorStatus } from '../load-error';
 import { MarkdownText } from '../markdown-text/markdown-text';
 import { Deck } from '../models';
 import { Labels } from '../ui-text';
@@ -27,7 +28,10 @@ export class SummaryPage {
   /** Its own download of the deck, so this page also works when opened directly. */
   protected readonly deck = httpResource<Deck>(() => this.api.deckUrl(this.id()));
   /** 'rtl' for a Hebrew deck: set on this page's tag, so everything inside follows. */
-  protected readonly dir = computed(() => textDirection(this.deck.value()));
+  // value() throws while the request is in an error state; hasValue() is false then
+  private readonly loaded = computed(() => (this.deck.hasValue() ? this.deck.value() : undefined));
+  protected readonly dir = computed(() => textDirection(this.loaded()));
+  protected readonly loadStatus = computed(() => errorStatus(this.deck.error()));
   private readonly labels = inject(Labels);
   protected readonly t = this.labels.t;
 

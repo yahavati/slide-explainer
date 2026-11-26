@@ -13,7 +13,7 @@ const DECK = {
 } as unknown as Deck; // only the fields this page reads
 
 describe('SummaryPage', () => {
-  async function open() {
+  async function open(answer: { deck?: unknown; status?: number } = { deck: DECK }) {
     TestBed.configureTestingModule({
       imports: [SummaryPage],
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
@@ -21,7 +21,9 @@ describe('SummaryPage', () => {
     const fixture = TestBed.createComponent(SummaryPage);
     fixture.componentRef.setInput('id', 'abc');
     fixture.detectChanges();
-    TestBed.inject(HttpTestingController).expectOne(`${API_BASE}/jobs/abc/deck`).flush(DECK);
+    const request = TestBed.inject(HttpTestingController).expectOne(`${API_BASE}/jobs/abc/deck`);
+    if (answer.status) request.flush('', { status: answer.status, statusText: 'Error' });
+    else request.flush(answer.deck as object);
     await fixture.whenStable();
     return fixture;
   }
@@ -31,6 +33,20 @@ describe('SummaryPage', () => {
 
     expect(el.querySelector('h1')?.textContent).toBe('Planning');
     expect(el.querySelector('h2')?.textContent).toBe('Part 1: Heuristics');
+  });
+
+  it.each([
+    [404, 'There is no such deck.'],
+    [409, 'still being explained'],
+    [500, 'Could not load this deck.'],
+  ])('a %i answer explains what went wrong', async (status, message) => {
+    const el: HTMLElement = (await open({ status })).nativeElement;
+    expect(el.querySelector('.err')?.textContent).toContain(message);
+  });
+
+  it('says so when the summary is empty', async () => {
+    const el: HTMLElement = (await open({ deck: { ...DECK, summary: '' } })).nativeElement;
+    expect(el.textContent).toContain('This deck has no summary');
   });
 
   it('"slide 4" opens that slide in the presentation', async () => {

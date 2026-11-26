@@ -6,6 +6,7 @@ import { ApiService } from '../api.service';
 import { ContentsDrawer } from '../contents-drawer/contents-drawer';
 import { DeckTabs } from '../deck-tabs/deck-tabs';
 import { textDirection } from '../direction';
+import { errorStatus } from '../load-error';
 import { ExplanationPanel } from '../explanation-panel/explanation-panel';
 import { Deck } from '../models';
 import { buildSteps } from '../steps';
@@ -38,7 +39,10 @@ export class PresentationPage {
   /** Loaded once per job; moving between screens changes only `at`, so no new download. */
   protected readonly deck = httpResource<Deck>(() => this.api.deckUrl(this.id()));
   /** 'rtl' for a Hebrew deck: set on this page's tag, so everything inside follows. */
-  protected readonly dir = computed(() => textDirection(this.deck.value()));
+  // value() throws while the request is in an error state; hasValue() is false then
+  private readonly loaded = computed(() => (this.deck.hasValue() ? this.deck.value() : undefined));
+  protected readonly dir = computed(() => textDirection(this.loaded()));
+  protected readonly loadStatus = computed(() => errorStatus(this.deck.error()));
   private readonly labels = inject(Labels);
   protected readonly t = this.labels.t;
 
@@ -48,7 +52,7 @@ export class PresentationPage {
   }
 
   protected readonly steps = computed(() => {
-    const d = this.deck.value();
+    const d = this.loaded();
     return d ? buildSteps(d) : [];
   });
   protected readonly position = computed(() => this.steps().findIndex((s) => s.key === this.at()));
@@ -62,12 +66,12 @@ export class PresentationPage {
     return 0;
   });
 
-  protected readonly total = computed(() => this.deck.value()?.slides.length ?? 0);
+  protected readonly total = computed(() => this.loaded()?.slides.length ?? 0);
   protected readonly explanation = computed(() =>
-    this.deck.value()?.explanations.find((e) => e.slide_index === this.n()),
+    this.loaded()?.explanations.find((e) => e.slide_index === this.n()),
   );
   protected readonly transition = computed(() =>
-    this.deck.value()?.transitions.find((t) => t.before_slide === this.n()),
+    this.loaded()?.transitions.find((t) => t.before_slide === this.n()),
   );
   protected readonly section = computed(() =>
     this.deck

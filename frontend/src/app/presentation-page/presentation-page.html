@@ -2,7 +2,7 @@
   <p class="center">{{ t().loading }}</p>
 } @else if (deck.error()) {
   <p class="center err">
-    {{ t().loadError }}
+    {{ t().loadError(loadStatus()) }}
     <a routerLink="/">{{ t().backToUpload }}</a>
   </p>
 } @else if (deck.value(); as d) {

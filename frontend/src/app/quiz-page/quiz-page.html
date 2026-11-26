@@ -8,7 +8,7 @@
 @if (deck.isLoading()) {
   <p class="center">{{ t().loading }}</p>
 } @else if (deck.error()) {
-  <p class="center err">{{ t().loadError }}</p>
+  <p class="center err">{{ t().loadError(loadStatus()) }}</p>
 } @else if (!quiz().length) {
   <p class="center">{{ t().noQuiz }}</p>
 } @else {
