@@ -129,4 +129,6 @@ class DeckState(BaseModel):
     transitions: dict[int, Transition] = {}  # filled by: transitions (key = before_slide)
     summary: str | None = None  # filled by: summarize
     quiz: list[QuizQuestion] = []  # filled by: quiz
+    # parts that failed but were skipped, so the paid explanations are kept
+    warnings: list[str] = []  # filled by: transitions, summarize, quiz
     cost_usd: float = 0.0  # total so far, updated after each LLM node

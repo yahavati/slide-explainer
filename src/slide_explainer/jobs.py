@@ -28,6 +28,7 @@ class JobStatus(BaseModel):
     total: int = 0  # number of slides (known after extract)
     cost_usd: float = 0.0
     error: str | None = None
+    warnings: list[str] = []  # a done job with parts missing, e.g. a failed summary
     cache_key: str | None = None  # PDF + pipeline fingerprint (cache.py): finds a reusable job
 
 

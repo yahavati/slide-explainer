@@ -25,7 +25,7 @@ from slide_explainer.cache import cache_key
 from slide_explainer.config import OUTPUT_DIR
 from slide_explainer.errors import RESTARTED, user_message
 from slide_explainer.export import deck_markdown
-from slide_explainer.graph import run_pipeline, save_results
+from slide_explainer.graph import deck_warnings, run_pipeline, save_results
 from slide_explainer.ingest.pdf_extractor import pdf_problem
 from slide_explainer.jobs import JobStatus, JobStore, ProgressTracker
 from slide_explainer.llm.client import LLMClient
@@ -89,6 +89,7 @@ def create_app(root: Path, pipeline=run_pipeline) -> FastAPI:
             state = pipeline(pdf, pdf.parent, LLMClient(tracker), on_stage=tracker.set_stage)
             save_results(state, pdf.parent, tracker)
             job.status, job.stage = "done", "done"
+            job.warnings = deck_warnings(state)
         except Exception as error:  # the page must learn about it, not wait forever
             log.exception("job %s failed", job.job_id)
             job.status, job.error = "failed", user_message(error)  # details are in the log

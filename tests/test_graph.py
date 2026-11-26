@@ -4,7 +4,7 @@ import re
 
 from slide_explainer.agents import critic, explainers, mapper, quiz, router, summarizer, transitions
 from slide_explainer.agents.critic import save_review_history
-from slide_explainer.graph import run_pipeline
+from slide_explainer.graph import deck_warnings, run_pipeline
 from slide_explainer.llm.client import LLMClient, LLMResponse
 from slide_explainer.llm.cost import CostTracker, Usage
 from tests.test_extractor import make_pdf
@@ -132,6 +132,7 @@ def test_one_failing_slide_still_reaches_the_summary(tmp_path, caplog):
     assert sorted(state.explanations) == [1, 3]
     assert state.summary == SUMMARY
     assert "slide 2 failed" in caplog.text
+    assert deck_warnings(state) == ["1 slide has no explanation (slide 2)."]
 
 
 def test_failed_quiz_still_finishes(tmp_path, caplog):
@@ -145,6 +146,26 @@ def test_failed_quiz_still_finishes(tmp_path, caplog):
     assert state.summary == SUMMARY
     assert state.quiz == []
     assert "quiz failed" in caplog.text
+    assert deck_warnings(state) == ["The quiz could not be written."]
+
+
+def test_failed_summary_and_transitions_keep_the_explanations(tmp_path, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("model is down")
+
+    monkeypatch.setattr("slide_explainer.graph.summarize", broken)
+    monkeypatch.setattr("slide_explainer.graph.write_all", broken)
+    pdf = tmp_path / "deck.pdf"
+    make_pdf(pdf)
+
+    state = run_pipeline(pdf, tmp_path / "out", LLMClient(CostTracker(), PipelineProvider()))
+
+    assert sorted(state.explanations) == [1, 2, 3] and state.quiz  # the rest still ran
+    assert state.summary is None and state.transitions == {}
+    assert deck_warnings(state) == [
+        "The transitions between slides could not be written.",
+        "The summary could not be written.",
+    ]
 
 
 def test_rejected_slide_is_rewritten_once_then_approved(tmp_path):

@@ -253,3 +253,16 @@ def test_restart_fails_unfinished_jobs_so_they_can_run_again(make_client, tmp_pa
 
     assert status["status"] == "failed" and "restarted" in status["error"]
     assert again["cached"] is False and again["job_id"] != "a" * 32
+
+
+def test_done_job_lists_what_is_missing(make_client):
+    def no_quiz(pdf, out_dir, client, on_stage):
+        state = fake_pipeline(pdf, out_dir, client, on_stage)
+        return state.model_copy(update={"warnings": ["The quiz could not be written."]})
+
+    client = make_client(no_quiz)
+    job_id = client.post("/upload", files={"file": PDF}).json()["job_id"]
+    status = client.get(f"/jobs/{job_id}").json()
+
+    assert status["status"] == "done"
+    assert status["warnings"] == ["The quiz could not be written."]

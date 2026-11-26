@@ -44,6 +44,17 @@ def after_critic(state: DeckState) -> str:
 OnStage = Callable[[str, DeckState], None]  # (stage starting now, state so far)
 
 
+def deck_warnings(state: DeckState) -> list[str]:
+    """What is missing from a finished deck: failed slides first, then skipped parts."""
+    missing = [s.index for s in state.slides if s.index not in state.explanations]
+    warnings = []
+    if missing:
+        word = "slide has" if len(missing) == 1 else "slides have"
+        listed = ", ".join(map(str, missing))
+        warnings.append(f"{len(missing)} {word} no explanation (slide {listed}).")
+    return warnings + state.warnings
+
+
 def build_graph(client: LLMClient, out_dir: Path, on_stage: OnStage | None = None):
     """Connect the existing agents into a graph. Nodes see client and out_dir from here.
 
@@ -98,13 +109,30 @@ def build_graph(client: LLMClient, out_dir: Path, on_stage: OnStage | None = Non
             "cost_usd": client.tracker.total_usd,
         }
 
+    # The late stages below are extras: if one fails, the deck is still shown without it,
+    # instead of losing the explanations (~90% of the cost). The job lists it as a warning.
     def transitions_node(state: DeckState) -> dict:
         # Runs after the critic loop, so it bridges the final (approved or rewritten) explanations.
-        transitions = write_all(client, state.deck_map, state.explanations, len(state.slides))
+        try:
+            transitions = write_all(client, state.deck_map, state.explanations, len(state.slides))
+        except Exception as error:
+            log.error("transitions failed: %s", error)
+            return {
+                "warnings": state.warnings
+                + ["The transitions between slides could not be written."],
+                "cost_usd": client.tracker.total_usd,
+            }
         return {"transitions": transitions, "cost_usd": client.tracker.total_usd}
 
     def summarize_node(state: DeckState) -> dict:
-        summary = summarize(client, state.deck_map, state.explanations)
+        try:
+            summary = summarize(client, state.deck_map, state.explanations)
+        except Exception as error:
+            log.error("summary failed: %s", error)
+            return {
+                "warnings": state.warnings + ["The summary could not be written."],
+                "cost_usd": client.tracker.total_usd,
+            }
         return {"summary": summary, "cost_usd": client.tracker.total_usd}
 
     def quiz_node(state: DeckState) -> dict:
@@ -112,7 +140,10 @@ def build_graph(client: LLMClient, out_dir: Path, on_stage: OnStage | None = Non
             quiz = write_quiz(client, state.deck_map, state.explanations, state.summary or "")
         except Exception as error:  # a failed quiz must not lose the paid explanations
             log.error("quiz failed: %s", error)
-            quiz = []
+            return {
+                "warnings": state.warnings + ["The quiz could not be written."],
+                "cost_usd": client.tracker.total_usd,
+            }
         return {"quiz": quiz, "cost_usd": client.tracker.total_usd}
 
     graph = StateGraph(DeckState)
