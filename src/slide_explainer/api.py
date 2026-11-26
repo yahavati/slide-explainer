@@ -5,6 +5,7 @@ Endpoints (production has the same ones, behind API Gateway + Lambda):
                                      (or return the earlier job for the same PDF: no new cost)
   GET  /jobs/{job_id}                status, stage, progress and cost so far
   GET  /jobs/{job_id}/deck           everything the presentation needs, in one JSON
+  GET  /jobs/{job_id}/export.md      the whole explained deck as one Markdown file (download)
   GET  /jobs/{job_id}/files/{path}   one output file, e.g. pages/page_001.png
 Interactive docs (try every endpoint in the browser): http://localhost:8000/docs
 """
@@ -14,21 +15,25 @@ import logging
 import re
 import uuid
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from slide_explainer.cache import cache_key
 from slide_explainer.config import OUTPUT_DIR
+from slide_explainer.export import deck_markdown
 from slide_explainer.graph import run_pipeline, save_results
 from slide_explainer.jobs import JobStatus, JobStore, ProgressTracker
 from slide_explainer.llm.client import LLMClient
+from slide_explainer.schemas import DeckMap, QuizQuestion, SlideExplanation, Transition
 
 log = logging.getLogger(__name__)
 
 ANGULAR_DEV = "http://localhost:4200"  # the Angular dev server (ng serve)
 JOB_ID = re.compile(r"^[0-9a-f]{32}$")  # uuid4().hex
+NOT_IN_FILE_NAMES = re.compile(r'[\\/:*?"<>|\x00-\x1f]')  # not allowed in Windows file names
 
 
 class UploadResult(JobStatus):
@@ -38,6 +43,17 @@ class UploadResult(JobStatus):
 def web_path(path: str) -> str:
     """A saved image path (a Windows disk path) -> a path the browser can ask for."""
     return "pages/" + path.replace("\\", "/").rsplit("/", 1)[-1]
+
+
+def attachment(name: str) -> str:
+    """A Content-Disposition header that makes the browser save the file as `name`.
+
+    filename="..." must be plain ASCII, so a Hebrew name also goes in filename*=UTF-8''<%-codes>
+    (RFC 6266); browsers prefer filename*, and older ones fall back to the plain name.
+    """
+    name = NOT_IN_FILE_NAMES.sub("_", name).strip()
+    plain = name if name.isascii() else "deck.md"
+    return f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name)}"
 
 
 def create_app(root: Path, pipeline=run_pipeline) -> FastAPI:
@@ -53,6 +69,15 @@ def create_app(root: Path, pipeline=run_pipeline) -> FastAPI:
         if not JOB_ID.match(job_id) or store.load(job_id) is None:
             raise HTTPException(404, "No such job")
         return root / job_id
+
+    def done_folder(job_id: str) -> Path:
+        folder = job_folder(job_id)
+        if store.load(job_id).status != "done":
+            raise HTTPException(409, "The job is not done yet")
+        return folder
+
+    def read(folder: Path, name: str):
+        return json.loads((folder / name).read_text(encoding="utf-8"))
 
     def run_job(job: JobStatus, pdf: Path) -> None:
         tracker = ProgressTracker(store, job)
@@ -89,25 +114,41 @@ def create_app(root: Path, pipeline=run_pipeline) -> FastAPI:
 
     @app.get("/jobs/{job_id}/deck")
     def deck(job_id: str) -> dict:
-        folder = job_folder(job_id)
-        if store.load(job_id).status != "done":
-            raise HTTPException(409, "The job is not done yet")
-
-        def read(name: str):
-            return json.loads((folder / name).read_text(encoding="utf-8"))
-
-        slides = read("slides.json")
+        folder = done_folder(job_id)
+        slides = read(folder, "slides.json")
         for s in slides:
             s["image_path"] = web_path(s["image_path"])
             s["step_image_paths"] = [web_path(p) for p in s["step_image_paths"]]
         return {
-            "deck_map": read("deck_map.json"),
+            "deck_map": read(folder, "deck_map.json"),
             "slides": slides,
-            "explanations": read("explanations.json"),
-            "transitions": read("transitions.json"),
+            "explanations": read(folder, "explanations.json"),
+            "transitions": read(folder, "transitions.json"),
             "summary": (folder / "summary.md").read_text(encoding="utf-8"),
-            "quiz": read("quiz.json"),
+            "quiz": read(folder, "quiz.json"),
         }
+
+    @app.get("/jobs/{job_id}/export.md")
+    def export(job_id: str) -> Response:
+        folder = done_folder(job_id)
+        deck_map = DeckMap.model_validate(read(folder, "deck_map.json"))
+        explanations = [
+            SlideExplanation.model_validate(e) for e in read(folder, "explanations.json")
+        ]
+        transitions = [Transition.model_validate(t) for t in read(folder, "transitions.json")]
+        text = deck_markdown(
+            deck_map,
+            {e.slide_index: e for e in explanations},
+            {t.before_slide: t for t in transitions},
+            len(read(folder, "slides.json")),
+            (folder / "summary.md").read_text(encoding="utf-8"),
+            [QuizQuestion.model_validate(q) for q in read(folder, "quiz.json")],
+        )
+        return Response(
+            text,
+            media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": attachment(deck_map.deck_title + ".md")},
+        )
 
     @app.get("/jobs/{job_id}/files/{path:path}")
     def file(job_id: str, path: str) -> FileResponse:

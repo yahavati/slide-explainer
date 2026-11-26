@@ -11,6 +11,7 @@ export interface UiText {
   summary: string;
   quiz: string;
   chat: string;
+  download: string;
   // loading and errors
   loading: string;
   loadError: string;
@@ -55,6 +56,7 @@ const EN: UiText = {
   summary: 'Summary',
   quiz: 'Quiz',
   chat: 'Chat',
+  download: 'Download .md',
   loading: 'Loading…',
   loadError: 'Could not load this deck. Is the server running (uv run slide-api)?',
   backToUpload: 'Back to upload',
@@ -95,6 +97,7 @@ const HE: UiText = {
   summary: 'סיכום',
   quiz: 'בוחן',
   chat: 'צ׳אט',
+  download: 'הורדה (Markdown)',
   loading: 'טוען…',
   loadError: 'לא ניתן לטעון את המצגת. האם השרת פועל (uv run slide-api)?',
   backToUpload: 'חזרה להעלאה',

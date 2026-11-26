@@ -10,6 +10,7 @@ from slide_explainer.llm.cost import CallRecord, Usage
 from slide_explainer.schemas import DeckState, Slide
 
 PDF = ("deck.pdf", b"%PDF-1.4 fake", "application/pdf")
+TITLE = "Search: A*"  # the export turns ":" into "_" in the file name
 
 
 def fake_pipeline(pdf, out_dir, client, on_stage):
@@ -25,12 +26,34 @@ def fake_save(state, out_dir, tracker):
     (out_dir / "pages").mkdir()
     (out_dir / "pages" / "page_001.png").write_bytes(b"png")
     slides = [s.model_dump() for s in state.slides]
+    deck_map = {
+        "deck_title": TITLE,
+        "main_topic": "t",
+        "audience_level": "intro",
+        "sections": [],
+        "key_concepts": [],
+        "slide_roles": {},
+        "depends_on": {},
+    }
+    explanation = {
+        "slide_index": 1,
+        "title": "Hi",
+        "explanation": "Hello.",
+        "key_points": [],
+        "terms": {},
+    }
+    question = {
+        "question": "Q?",
+        "options": ["a", "b", "c", "d"],
+        "answer_index": 1,
+        "source_slides": [1],
+    }
     for name, data in {
         "slides.json": slides,
-        "deck_map.json": {"deck_title": "T"},
-        "explanations.json": {},
-        "transitions.json": {},
-        "quiz.json": [],
+        "deck_map.json": deck_map,
+        "explanations.json": [explanation],
+        "transitions.json": [],
+        "quiz.json": [question],
     }.items():
         (out_dir / name).write_text(json.dumps(data), encoding="utf-8")
     (out_dir / "summary.md").write_text("sum", encoding="utf-8")
@@ -146,3 +169,32 @@ def test_failed_job_is_not_reused(make_client):
     again = client.post("/upload", files={"file": PDF}).json()
 
     assert again["cached"] is False and again["job_id"] != first["job_id"]
+
+
+def test_export_downloads_the_deck_as_markdown(make_client):
+    client = make_client()
+    job_id = client.post("/upload", files={"file": PDF}).json()["job_id"]
+
+    r = client.get(f"/jobs/{job_id}/export.md")
+
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/markdown")
+    assert r.headers["content-disposition"].startswith('attachment; filename="Search_ A_.md"')
+    assert r.text.startswith("# Search: A*")
+    assert "## Slide 1: Hi" in r.text and "# Summary" in r.text and "**B** (slide 1)" in r.text
+
+
+def test_export_needs_a_finished_job(make_client):
+    def broken(pdf, out_dir, client, on_stage):
+        raise RuntimeError("model is down")
+
+    client = make_client(broken)
+    job_id = client.post("/upload", files={"file": PDF}).json()["job_id"]
+
+    assert client.get(f"/jobs/{job_id}/export.md").status_code == 409
+    assert client.get("/jobs/" + "0" * 32 + "/export.md").status_code == 404
+
+
+def test_attachment_header_keeps_a_hebrew_name():
+    header = api.attachment("חיפוש מיודע.md")
+    assert header.startswith("attachment; filename=\"deck.md\"; filename*=UTF-8''")
+    assert "%D7%97" in header  # ח, %-encoded as UTF-8

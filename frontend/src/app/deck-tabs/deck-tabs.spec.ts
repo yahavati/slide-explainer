@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
+import { API_BASE } from '../api.service';
 import { DeckTabs } from './deck-tabs';
 
 describe('DeckTabs', () => {
@@ -11,7 +12,9 @@ describe('DeckTabs', () => {
     const fixture = TestBed.createComponent(DeckTabs);
     fixture.componentRef.setInput('id', 'abc');
     fixture.detectChanges();
-    const links = [...fixture.nativeElement.querySelectorAll('a')] as HTMLAnchorElement[];
+    const links = [
+      ...fixture.nativeElement.querySelectorAll('a:not(.download)'),
+    ] as HTMLAnchorElement[];
 
     expect(links.map((a) => a.textContent?.trim())).toEqual(['Summary', 'Quiz', 'Chat']);
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
@@ -19,6 +22,17 @@ describe('DeckTabs', () => {
       '/deck/abc/quiz',
       '/deck/abc/chat',
     ]);
+  });
+
+  it('links to the Markdown download', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(DeckTabs);
+    fixture.componentRef.setInput('id', 'abc');
+    fixture.detectChanges();
+    const link = fixture.nativeElement.querySelector('a.download') as HTMLAnchorElement;
+
+    expect(link.getAttribute('href')).toBe(`${API_BASE}/jobs/abc/export.md`);
+    expect(link.textContent).toContain('Download .md');
   });
 
   it('highlights the link of the page on screen', async () => {

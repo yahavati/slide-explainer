@@ -5,4 +5,8 @@
       {{ t()[page] }}
     </a>
   }
+  <!-- a plain link: the server's Content-Disposition header makes the browser save the file -->
+  <a class="download" [href]="api.exportUrl(id())">
+    <span aria-hidden="true">↓</span> {{ t().download }}
+  </a>
 </nav>

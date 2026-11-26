@@ -1,6 +1,13 @@
 nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 18px;
+}
+
+/* set apart from the page links: it is an action, not a page */
+.download {
+  margin-inline-start: 12px;
+  font-weight: 400;
 }
 
 a {

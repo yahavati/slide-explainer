@@ -19,12 +19,17 @@ def explanations_markdown(explanations: list[SlideExplanation]) -> str:
     return "\n".join(lines)
 
 
+def letter(i: int) -> str:
+    """0 -> A, 1 -> B, ..."""
+    return chr(ord("A") + i)
+
+
 def quiz_lines(quiz: list[QuizQuestion]) -> list[str]:
     lines = ["# Quiz", ""]
     for i, q in enumerate(quiz, start=1):
         lines.append(f"{i}. {q.question}")
-        lines += [f"   {chr(ord('A') + j)}. {opt}" for j, opt in enumerate(q.options)]
-        lines.append(f"   Answer: {chr(ord('A') + q.answer_index)} (slides {q.source_slides})")
+        lines += [f"   {letter(j)}. {opt}" for j, opt in enumerate(q.options)]
+        lines.append(f"   Answer: {letter(q.answer_index)} (slides {q.source_slides})")
         if q.explanation:
             lines.append(f"   {q.explanation}")
         lines.append("")
@@ -59,4 +64,44 @@ def lecture_markdown(
             lines += transition_lines(transitions[i])
         if i in explanations:
             lines += [f'<a id="slide-{i}"></a>', ""] + explanation_lines(explanations[i])
+    return "\n".join(lines)
+
+
+def practice_quiz_lines(quiz: list[QuizQuestion]) -> list[str]:
+    """Questions and options only; the answers come later (answer_key_lines)."""
+    lines = ["# Quiz", ""]
+    for i, q in enumerate(quiz, start=1):
+        lines.append(f"{i}. {q.question}")
+        lines += [f"   {letter(j)}. {opt}" for j, opt in enumerate(q.options)]
+        lines.append("")
+    return lines
+
+
+def answer_key_lines(quiz: list[QuizQuestion]) -> list[str]:
+    lines = ["# Answers", ""]
+    for i, q in enumerate(quiz, start=1):
+        word = "slide" if len(q.source_slides) == 1 else "slides"
+        slides = ", ".join(map(str, q.source_slides))
+        lines.append(
+            f"{i}. **{letter(q.answer_index)}** ({word} {slides}) {q.explanation}".rstrip()
+        )
+    return lines + [""]
+
+
+def deck_markdown(
+    deck_map: DeckMap,
+    explanations: dict[int, SlideExplanation],
+    transitions: dict[int, Transition],
+    n_slides: int,
+    summary: str,
+    quiz: list[QuizQuestion],
+) -> str:
+    """The whole explained deck in one file: lecture, summary, quiz, then the answers.
+
+    The answers come last, so the reader can try the quiz before seeing them.
+    """
+    lines = [lecture_markdown(deck_map, explanations, transitions, n_slides), ""]
+    lines += ["---", "", "# Summary", "", summary.strip(), ""]
+    if quiz:
+        lines += ["---", ""] + practice_quiz_lines(quiz) + ["---", ""] + answer_key_lines(quiz)
     return "\n".join(lines)

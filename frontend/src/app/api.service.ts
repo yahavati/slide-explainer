@@ -32,6 +32,11 @@ export class ApiService {
     return `${API_BASE}/jobs/${jobId}/deck`;
   }
 
+  /** The whole explained deck as one Markdown file; the server makes the browser save it. */
+  exportUrl(jobId: string): string {
+    return `${API_BASE}/jobs/${jobId}/export.md`;
+  }
+
   /** Full URL of an output file, e.g. a slide image for <img [src]="...">. */
   fileUrl(jobId: string, path: string): string {
     return `${API_BASE}/jobs/${jobId}/files/${path}`;
