@@ -1,8 +1,7 @@
 # Slide Explainer
 
 A multi-agent LLM system that takes a PDF slide deck and returns per-slide explanations,
-transitions that read like one continuous lecture, a connected summary, a practice quiz,
-and a RAG chat over the deck. See [CLAUDE.md](CLAUDE.md) for the full architecture and plan.
+transitions that read like one continuous lecture, a connected summary and a practice quiz. See [CLAUDE.md](CLAUDE.md) for the full architecture and plan.
 
 > Work in progress. Week 1: PDF extraction, unified LLM client with cost tracking, and a
 > single-call baseline.

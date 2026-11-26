@@ -33,7 +33,6 @@ AGENT_MODELS: dict[str, ModelConfig] = {
     "explainer_walkthrough": ModelConfig(STRONG_MODEL),
     "summarizer": ModelConfig(STRONG_MODEL),
     "quiz": ModelConfig(STRONG_MODEL),
-    "qa": ModelConfig(STRONG_MODEL),
     # Cheap model for simple, repeated jobs
     "router": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=1024),
     "critic": ModelConfig(CHEAP_MODEL, effort="low", max_tokens=4000),
@@ -43,11 +42,6 @@ AGENT_MODELS: dict[str, ModelConfig] = {
 }
 
 OUTPUT_DIR = Path(os.getenv("SLIDE_EXPLAINER_OUTPUT_DIR", "outputs"))
-# RAG (week 5)
-EMBEDDING_MODEL = "text-embedding-3-small"  # OpenAI; Anthropic has no embeddings API
-EMBED_BATCH = 100  # texts per embeddings request
-# one store for all decks, filtered by deck (like S3 Vectors in production)
-VECTOR_DIR = Path(os.getenv("SLIDE_EXPLAINER_VECTOR_DIR", str(OUTPUT_DIR / "chroma")))
 DPI = int(os.getenv("SLIDE_EXPLAINER_DPI", "150"))
 IMAGE_MAX_EDGE = 1568  # px; images are downscaled only when sent to the LLM
 MAPPER_IMAGE_MAX_EDGE = 768  # px; the mapper needs an overview, not details

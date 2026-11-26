@@ -10,7 +10,6 @@ export interface UiText {
   presentation: string;
   summary: string;
   quiz: string;
-  chat: string;
   download: string;
   // loading and errors
   loading: string;
@@ -56,7 +55,6 @@ const EN: UiText = {
   presentation: 'Presentation',
   summary: 'Summary',
   quiz: 'Quiz',
-  chat: 'Chat',
   download: 'Download .md',
   loading: 'Loading…',
   loadError: (status) =>
@@ -105,7 +103,6 @@ const HE: UiText = {
   presentation: 'מצגת',
   summary: 'סיכום',
   quiz: 'בוחן',
-  chat: 'צ׳אט',
   download: 'הורדה (Markdown)',
   loading: 'טוען…',
   loadError: (status) =>

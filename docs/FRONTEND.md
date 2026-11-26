@@ -16,7 +16,6 @@ They move forward and back like in PowerPoint.
 | Presentation | slide + explanation, one at a time (the main screen) | when the job is done |
 | Summary | the connected summary, by section | top bar, closing screen |
 | Quiz | practice questions with answers | top bar, closing screen |
-| Chat | Q&A over the deck (RAG) | top bar; a "coming soon" placeholder until RAG is finished |
 
 ## 2. Upload screen
 
@@ -38,7 +37,7 @@ They move forward and back like in PowerPoint.
 ```
 ┌────────────────────────────────────────────────────────────────────┐
 │ ☰ Contents   Planning: Delete Relaxation   Section 2: Heuristics  │
-│                                      Summary · Quiz · Chat         │
+│                                      Summary · Quiz                │
 ├──────────────────────────────────────┬─────────────────────────────┤
 │                                      │ ┄ continuing from the last  │
 │                                      │   slide, one quiet line ┄   │
@@ -137,11 +136,10 @@ API (same endpoints locally and in production):
 - `POST /upload-url`: returns where to upload the PDF; locally, an upload endpoint on FastAPI
 - `GET /jobs/{id}`: status, stage, progress (n / m) and cost so far
 - `GET /jobs/{id}/results/...`: the files above
-- `POST /ask`: the Q&A chat (after RAG)
 
 ## 10. How it maps to Angular (explained in detail when we build it)
 - **Components** (one piece of screen each): `UploadPage`, `PresentationPage`, `SlideView`,
-  `ExplanationPanel`, `TransitionScreen`, `ContentsDrawer`, `SummaryPage`, `QuizPage`, `ChatPage`.
+  `ExplanationPanel`, `TransitionScreen`, `ContentsDrawer`, `SummaryPage`, `QuizPage`.
 - **Services** (shared logic, no screen): `ApiService` (talks to the backend).
 - **`steps.ts`**: a plain function that builds the list of steps (opening, slides, walkthrough
   steps, section screens, closing) from the loaded deck. It keeps no state, so it needs no service.

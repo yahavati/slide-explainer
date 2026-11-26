@@ -72,14 +72,9 @@ A serverless database of key-value records. We store one record per job:
 `job_id`, status (`processing` / `done` / `failed`), progress (e.g. 12/33 slides), cost.
 The web page reads it to show progress.
 
-**Amazon S3 Vectors** (the RAG vector store)
-Stores embeddings (lists of numbers that represent meaning) and finds the most similar ones
-to a question. Serverless: no database server to run. Replaces Chroma in production.
-Chroma is still used locally during development.
-
 **Amazon API Gateway** (the front door to the backend)
 Gives our Lambdas a public web address (URL), so the web page can call them.
-Example endpoints: `POST /upload-url`, `GET /jobs/{id}`, `POST /ask`.
+Example endpoints: `POST /upload-url`, `GET /jobs/{id}`.
 
 **Amazon CloudFront** (delivers the website)
 A CDN: copies the website to servers around the world so it loads fast, and adds HTTPS.
@@ -133,13 +128,11 @@ API Gateway ──► Lambda "upload-url" ──► returns a presigned URL
    ▼
 S3 bucket (uploads/) ──3. event──► Lambda "pipeline" (container image)
                                      │ extract → map → explain → critic →
-                                     │ transitions → summary → quiz → index
+                                     │ transitions → summary → quiz
                                      ├─► writes progress to DynamoDB
-                                     ├─► writes results to S3 (results/)
-                                     └─► writes embeddings to S3 Vectors
+                                     └─► writes results to S3 (results/)
 Browser ──4. polls──► API Gateway ──► Lambda "status" ──► DynamoDB
 Browser ──5. reads results from S3 (through CloudFront)
-Browser ──6. asks a question──► API Gateway ──► Lambda "qa" ──► S3 Vectors + model API
 ```
 
 ---
@@ -160,7 +153,7 @@ Browser ──6. asks a question──► API Gateway ──► Lambda "qa" ─�
 1. AWS account, MFA, IAM user, AWS Budgets
 2. Make the code stateless: all paths from config, outputs to `/tmp` and S3
 3. Dockerfile for Lambda, push the image to ECR
-4. S3 buckets, DynamoDB table, S3 Vectors index, Parameter Store key
+4. S3 buckets, DynamoDB table, Parameter Store key
 5. Lambdas + IAM roles + S3 trigger
 6. API Gateway endpoints
 7. Angular build (static files) on S3 + CloudFront

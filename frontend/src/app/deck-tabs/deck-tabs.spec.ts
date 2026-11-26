@@ -7,7 +7,7 @@ import { API_BASE } from '../api.service';
 import { DeckTabs } from './deck-tabs';
 
 describe('DeckTabs', () => {
-  it('links to summary, quiz and chat', () => {
+  it('links to summary and quiz', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(DeckTabs);
     fixture.componentRef.setInput('id', 'abc');
@@ -16,11 +16,10 @@ describe('DeckTabs', () => {
       ...fixture.nativeElement.querySelectorAll('a:not(.download)'),
     ] as HTMLAnchorElement[];
 
-    expect(links.map((a) => a.textContent?.trim())).toEqual(['Summary', 'Quiz', 'Chat']);
+    expect(links.map((a) => a.textContent?.trim())).toEqual(['Summary', 'Quiz']);
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
       '/deck/abc/summary',
       '/deck/abc/quiz',
-      '/deck/abc/chat',
     ]);
   });
 
