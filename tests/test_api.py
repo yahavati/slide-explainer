@@ -2,6 +2,7 @@
 
 import json
 
+import pymupdf
 import pytest
 from fastapi.testclient import TestClient
 
@@ -9,7 +10,18 @@ from slide_explainer import api
 from slide_explainer.llm.cost import CallRecord, Usage
 from slide_explainer.schemas import DeckState, Slide
 
-PDF = ("deck.pdf", b"%PDF-1.4 fake", "application/pdf")
+
+def make_pdf(pages: int = 1, text: str = "hi", password: str | None = None) -> bytes:
+    """A real (tiny) PDF: uploads are opened with PyMuPDF before the pipeline runs."""
+    doc = pymupdf.open()
+    for _ in range(pages):
+        doc.new_page().insert_text((72, 72), text)
+    if password:
+        return doc.tobytes(encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw=password)
+    return doc.tobytes()
+
+
+PDF = ("deck.pdf", make_pdf(), "application/pdf")
 TITLE = "Search: A*"  # the export turns ":" into "_" in the file name
 
 
@@ -101,7 +113,8 @@ def test_failed_pipeline_reports_error(make_client):
     job_id = client.post("/upload", files={"file": PDF}).json()["job_id"]
 
     status = client.get(f"/jobs/{job_id}").json()
-    assert status["status"] == "failed" and status["error"] == "model is down"
+    assert status["status"] == "failed"
+    assert status["error"] == "Something went wrong while explaining this deck."  # no raw text
     assert client.get(f"/jobs/{job_id}/deck").status_code == 409  # no results to show
 
 
@@ -145,7 +158,7 @@ def test_same_pdf_twice_runs_once(make_client):
 def test_different_pdf_runs_again(make_client):
     client = make_client()
     first = client.post("/upload", files={"file": PDF}).json()
-    other = client.post("/upload", files={"file": ("b.pdf", b"%PDF-1.4 other", "x")}).json()
+    other = client.post("/upload", files={"file": ("b.pdf", make_pdf(text="other"), "x")}).json()
 
     assert other["cached"] is False and other["job_id"] != first["job_id"]
 
@@ -198,3 +211,45 @@ def test_attachment_header_keeps_a_hebrew_name():
     header = api.attachment("חיפוש מיודע.md")
     assert header.startswith("attachment; filename=\"deck.md\"; filename*=UTF-8''")
     assert "%D7%97" in header  # ח, %-encoded as UTF-8
+
+
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        (b"", "The file is empty."),
+        (b"hello, not a pdf", "This file is not a PDF."),
+        (b"%PDF-1.4 broken", "This PDF is damaged and cannot be opened."),
+        (make_pdf(password="pw"), "This PDF is password-protected"),
+        (make_pdf(pages=3), "This PDF has 3 pages; the limit is 2."),
+    ],
+)
+def test_bad_uploads_are_refused_before_any_cost(make_client, monkeypatch, data, message):
+    monkeypatch.setattr("slide_explainer.ingest.pdf_extractor.MAX_PAGES", 2)
+    runs = []
+    client = make_client(lambda *args, **kw: runs.append(1))
+
+    r = client.post("/upload", files={"file": ("deck.pdf", data, "application/pdf")})
+
+    assert r.status_code == 400 and r.json()["detail"].startswith(message)
+    assert runs == []
+
+
+def test_too_large_upload_is_refused(make_client, monkeypatch):
+    monkeypatch.setattr("slide_explainer.ingest.pdf_extractor.MAX_UPLOAD_MB", 0)
+    r = make_client().post("/upload", files={"file": PDF})
+    assert r.status_code == 400 and "larger than 0 MB" in r.json()["detail"]
+
+
+def test_restart_fails_unfinished_jobs_so_they_can_run_again(make_client, tmp_path):
+    from slide_explainer.cache import cache_key
+    from slide_explainer.jobs import JobStatus, JobStore
+
+    key = cache_key(PDF[1])
+    JobStore(tmp_path).save(JobStatus(job_id="a" * 32, status="processing", cache_key=key))
+
+    client = make_client()  # "the server starts"
+    status = client.get("/jobs/" + "a" * 32).json()
+    again = client.post("/upload", files={"file": PDF}).json()
+
+    assert status["status"] == "failed" and "restarted" in status["error"]
+    assert again["cached"] is False and again["job_id"] != "a" * 32

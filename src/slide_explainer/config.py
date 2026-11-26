@@ -55,3 +55,6 @@ ROUTER_IMAGE_MAX_EDGE = 768  # px; enough to tell a diagram from a formula
 MAX_CONCURRENCY = 8  # parallel LLM calls (week 2+)
 STRUCTURED_RETRIES = 2  # re-asks when the JSON answer fails validation
 MAX_CRITIC_RETRIES = 2  # rewrites per slide after a rejection (CLAUDE.md)
+# Upload limits, checked before anything is paid for (a 150-page deck costs about $6)
+MAX_UPLOAD_MB = 50
+MAX_PAGES = 150

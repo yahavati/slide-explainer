@@ -53,6 +53,22 @@ class JobStore:
                 return None
             return JobStatus.model_validate_json(path.read_text(encoding="utf-8"))
 
+    def fail_unfinished(self, message: str) -> list[str]:
+        """Mark every "processing" job as failed. Called when the server starts.
+
+        A job runs inside the server process, so after a restart nothing is running it any
+        more; left as "processing", its page would wait forever and the cache would keep
+        returning it.
+        """
+        failed = []
+        for path in sorted(self.root.glob("*/job.json")):
+            job = self.load(path.parent.name)
+            if job and job.status == "processing":
+                job.status, job.error = "failed", message
+                self.save(job)
+                failed.append(job.job_id)
+        return failed
+
     def find_reusable(self, cache_key: str) -> JobStatus | None:
         """A job for the same deck that is done or still running; a failed one is never reused.
 

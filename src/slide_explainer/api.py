@@ -23,8 +23,10 @@ from fastapi.responses import FileResponse, Response
 
 from slide_explainer.cache import cache_key
 from slide_explainer.config import OUTPUT_DIR
+from slide_explainer.errors import RESTARTED, user_message
 from slide_explainer.export import deck_markdown
 from slide_explainer.graph import run_pipeline, save_results
+from slide_explainer.ingest.pdf_extractor import pdf_problem
 from slide_explainer.jobs import JobStatus, JobStore, ProgressTracker
 from slide_explainer.llm.client import LLMClient
 from slide_explainer.schemas import DeckMap, QuizQuestion, SlideExplanation, Transition
@@ -60,6 +62,8 @@ def create_app(root: Path, pipeline=run_pipeline) -> FastAPI:
     """root: where job folders go. pipeline: replaced by a fake in tests (no API cost)."""
     app = FastAPI(title="Slide Explainer")
     store = JobStore(root)
+    for job_id in store.fail_unfinished(RESTARTED):  # nothing runs them after a restart
+        log.warning("job %s was cut off by a server restart", job_id)
     # The browser blocks a page from calling a different address unless the server allows it.
     app.add_middleware(
         CORSMiddleware, allow_origins=[ANGULAR_DEV], allow_methods=["*"], allow_headers=["*"]
@@ -87,7 +91,7 @@ def create_app(root: Path, pipeline=run_pipeline) -> FastAPI:
             job.status, job.stage = "done", "done"
         except Exception as error:  # the page must learn about it, not wait forever
             log.exception("job %s failed", job.job_id)
-            job.status, job.error = "failed", str(error)
+            job.status, job.error = "failed", user_message(error)  # details are in the log
         tracker.update()
 
     @app.post("/upload")
@@ -95,6 +99,9 @@ def create_app(root: Path, pipeline=run_pipeline) -> FastAPI:
         if not (file.filename or "").lower().endswith(".pdf"):
             raise HTTPException(400, "Please upload a PDF file")
         data = file.file.read()
+        problem = pdf_problem(data)  # before any cost: empty, not a PDF, too big, locked
+        if problem:
+            raise HTTPException(400, problem)
         key = cache_key(data)
         earlier = store.find_reusable(key)  # done, or still running (e.g. a double click)
         if earlier:

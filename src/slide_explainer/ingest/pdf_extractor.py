@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pymupdf
 
-from slide_explainer.config import DPI, OUTPUT_DIR
+from slide_explainer.config import DPI, MAX_PAGES, MAX_UPLOAD_MB, OUTPUT_DIR
 from slide_explainer.ingest.overlays import PageInfo, build_slides
 from slide_explainer.schemas import Slide
 
@@ -34,6 +34,27 @@ def figure_signature(page: pymupdf.Page) -> frozenset:
         if is_figure(pymupdf.Rect(img["bbox"])):
             items.add(("img", img["digest"]))
     return frozenset(items)
+
+
+def pdf_problem(data: bytes) -> str | None:
+    """Why this upload cannot be explained, or None if it is fine. Costs nothing: no LLM."""
+    if not data:
+        return "The file is empty."
+    if len(data) > MAX_UPLOAD_MB * 1024 * 1024:
+        return f"The file is larger than {MAX_UPLOAD_MB} MB."
+    if not data.startswith(b"%PDF"):  # every real PDF starts with this
+        return "This file is not a PDF."
+    try:
+        with pymupdf.open(stream=data, filetype="pdf") as doc:
+            if doc.needs_pass:
+                return "This PDF is password-protected. Please upload it without a password."
+            if doc.page_count == 0:
+                return "This PDF has no pages."
+            if doc.page_count > MAX_PAGES:
+                return f"This PDF has {doc.page_count} pages; the limit is {MAX_PAGES}."
+    except (pymupdf.FileDataError, pymupdf.EmptyFileError):
+        return "This PDF is damaged and cannot be opened."
+    return None
 
 
 def extract_pdf(
