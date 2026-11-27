@@ -1,8 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, from, map, of, switchMap } from 'rxjs';
 
-import { Deck, JobStatus, UploadResult } from './models';
+import { sha256 } from './fingerprint';
+import { Deck, JobStatus, UploadPermit, UploadResult } from './models';
 
 /** The FastAPI server (api.py). In production (week 7) this becomes the API Gateway address. */
 export const API_BASE = 'http://localhost:8000';
@@ -18,11 +19,31 @@ export const RESULTS_BASE = `${API_BASE}/results`;
 export class ApiService {
   private readonly http = inject(HttpClient);
 
-  /** Upload a PDF; the server starts the pipeline and returns the new job. */
+  /**
+   * Upload a PDF in two requests, the same locally and in AWS:
+   * 1. its fingerprint to /upload-url: a known PDF gets its earlier job back (no upload, no cost)
+   * 2. a new PDF: the file itself to the permit's address (S3 in AWS), which starts the pipeline
+   */
   upload(file: File): Observable<UploadResult> {
+    return from(sha256(file)).pipe(
+      // from(): the Promise from sha256 as an Observable, so it can start the chain
+      switchMap((hash) => this.http.post<UploadResult>(`${API_BASE}/upload-url`, { sha256: hash })),
+      // switchMap: when a step gives a value, start the next request with it
+      switchMap(
+        (job) =>
+          job.cached || !job.upload
+            ? of(job) // known PDF: no second request; of() passes the job straight on
+            : this.send(job.upload, file).pipe(map(() => job)), // S3 answers empty: keep the job
+      ),
+    );
+  }
+
+  /** Request 2: the permit's fields, then the file (S3 wants the file last), as a form. */
+  private send(permit: UploadPermit, file: File): Observable<string> {
     const form = new FormData();
-    form.append('file', file); // the parameter name FastAPI expects (file: UploadFile)
-    return this.http.post<UploadResult>(`${API_BASE}/upload`, form);
+    for (const [name, value] of Object.entries(permit.fields)) form.append(name, value);
+    form.append('file', file);
+    return this.http.post(permit.url, form, { responseType: 'text' }); // no JSON in the answer
   }
 
   job(jobId: string): Observable<JobStatus> {

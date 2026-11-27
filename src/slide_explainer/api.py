@@ -1,8 +1,10 @@
 """Local web API for the Angular app (week 6). Run it with: uv run slide-api
 
 Endpoints (production has the same ones, behind API Gateway + Lambda):
-  POST /upload                       upload a PDF, start the pipeline in the background
-                                     (or return the earlier job for the same PDF: no new cost)
+  POST /upload-url                   {"sha256"}: the earlier job for the same PDF (no new cost),
+                                     or a new job + where to send the file
+  POST /upload-file                  the file (form: key + file); in AWS the browser sends it
+                                     to S3 instead, and S3 starts the pipeline Lambda
   GET  /jobs/{job_id}                status, stage, progress and cost so far
   GET  /results/{job_id}/{path}      a finished job's files (results.py): deck.json,
                                      export.md, pages/*.png. In AWS the browser reads
@@ -11,18 +13,17 @@ Interactive docs (try every endpoint in the browser): http://localhost:8000/docs
 """
 
 import logging
-import uuid
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, UploadFile
+from fastapi import BackgroundTasks, FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
-from slide_explainer.cache import cache_key
 from slide_explainer.config import OUTPUT_DIR
 from slide_explainer.errors import RESTARTED
 from slide_explainer.graph import run_pipeline
-from slide_explainer.ingest.pdf_extractor import pdf_problem
 from slide_explainer.jobs import JOB_ID, FileJobStore, JobStatus, JobStore
 from slide_explainer.results import (
     LocalResultStore,
@@ -32,15 +33,35 @@ from slide_explainer.results import (
     is_public,
     write_public_files,
 )
-from slide_explainer.runner import run_job
+from slide_explainer.runner import (
+    SHA256,
+    job_id_of,
+    reuse_or_create,
+    run_job,
+    upload_key,
+    upload_problem,
+    waiting_for_upload,
+)
 
 log = logging.getLogger(__name__)
 
 ANGULAR_DEV = "http://localhost:4200"  # the Angular dev server (ng serve)
 
 
+class UploadRequest(BaseModel):
+    sha256: str  # the PDF's fingerprint, computed in the browser
+
+
+class UploadPermit(BaseModel):
+    """Where and how to send the file: in AWS a presigned POST to S3, locally /upload-file."""
+
+    url: str
+    fields: dict[str, str]  # form fields sent before the file
+
+
 class UploadResult(JobStatus):
     cached: bool = False  # True: an earlier job for the same PDF, nothing new was run
+    upload: UploadPermit | None = None  # a new PDF: where to send the file
 
 
 def create_app(
@@ -69,26 +90,46 @@ def create_app(
             raise HTTPException(404, "No such job")
         return job
 
-    @app.post("/upload")
-    def upload(file: UploadFile, background: BackgroundTasks) -> UploadResult:
-        if not (file.filename or "").lower().endswith(".pdf"):
-            raise HTTPException(400, "Please upload a PDF file")
+    @app.post("/upload-url")
+    def upload_url(body: UploadRequest, request: Request) -> UploadResult:
+        """Like the Lambda: the cache check, then a 'permit' for the local stand-in for S3."""
+        if not SHA256.match(body.sha256):
+            raise HTTPException(400, "Missing or invalid sha256")
+        job, cached = reuse_or_create(store, body.sha256)
+        if cached:
+            log.info("upload matches job %s: reusing it", job.job_id)
+            return UploadResult(**job.model_dump(), cached=True)
+        permit = UploadPermit(
+            url=str(request.base_url) + "upload-file",  # http://localhost:8000/upload-file
+            fields={"key": upload_key(job.job_id)},  # uploads/<id>.pdf, as in S3
+        )
+        return UploadResult(**job.model_dump(), upload=permit)
+
+    @app.post("/upload-file", status_code=204)
+    def upload_file(
+        background: BackgroundTasks, key: Annotated[str, Form()], file: UploadFile
+    ) -> None:
+        """Locally plays S3 + the pipeline Lambda: receive the file, check it, start the run.
+
+        Like S3, it accepts any file for a valid permit; a bad PDF becomes a failed job
+        with the reason, which the upload page shows.
+        """
+        job_id = job_id_of(key)
+        job = store.load(job_id) if JOB_ID.match(job_id) else None
+        if not waiting_for_upload(job):
+            raise HTTPException(403, "This upload is not allowed")  # as S3 refuses a bad permit
         data = file.file.read()
-        problem = pdf_problem(data)  # before any cost: empty, not a PDF, too big, locked
-        if problem:
-            raise HTTPException(400, problem)
-        key = cache_key(data)
-        earlier = store.find_reusable(key)  # done, or still running (e.g. a double click)
-        if earlier:
-            log.info("upload matches job %s: reusing it", earlier.job_id)
-            return UploadResult(**earlier.model_dump(), cached=True)
-        job = JobStatus(job_id=uuid.uuid4().hex, status="processing", cache_key=key)
-        store.save(job)
-        pdf = root / job.job_id / "input.pdf"
+        pdf = root / job_id / "input.pdf"
         pdf.parent.mkdir(parents=True, exist_ok=True)  # any JobStore, not only the file one
         pdf.write_bytes(data)
+        problem = upload_problem(job, data)  # before any cost
+        if problem:
+            job.status, job.error = "failed", problem
+            store.save(job)
+            return
+        job.stage = "queued"  # takes no second file (waiting_for_upload) while it starts
+        store.save(job)
         background.add_task(run_job, job, pdf, store, results, pipeline)  # after the response
-        return UploadResult(**job.model_dump())
 
     @app.get("/jobs/{job_id}")
     def status(job_id: str) -> JobStatus:

@@ -87,7 +87,7 @@ def test_a_known_pdf_needs_no_upload(lambdas):
 
     assert first.status == "done"
     assert code == 200 and again["cached"] is True and again["job_id"] == first.job_id
-    assert "upload" not in again  # nothing to upload, nothing to pay
+    assert again["upload"] is None  # nothing to upload, nothing to pay
 
 
 def test_an_upload_runs_the_pipeline_and_publishes(lambdas, tmp_path):
@@ -104,7 +104,7 @@ def test_a_different_file_than_the_fingerprint_fails(lambdas):
     runs = []
     job = upload_and_run(make_pdf(text="other"), run=lambda *a, **k: runs.append(1))
 
-    assert job.status == "failed" and job.error == pipeline.NOT_THE_CHECKED_FILE
+    assert job.status == "failed" and job.error == runner.NOT_THE_CHECKED_FILE
     assert runs == []  # failed before any cost
 
 

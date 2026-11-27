@@ -17,9 +17,19 @@ export interface JobStatus {
   warnings?: string[]; // a done job with parts missing, e.g. a failed summary
 }
 
-/** POST /upload's answer: a job, plus whether it is an earlier job for the same PDF. */
+/**
+ * Where and how to send the file. In AWS: a presigned POST, a short-lived permit to upload
+ * exactly this file to S3. Locally: the server's /upload-file, standing in for S3.
+ */
+export interface UploadPermit {
+  url: string;
+  fields: Record<string, string>; // form fields sent before the file (path, signed rules...)
+}
+
+/** POST /upload-url's answer: a job, plus whether it is an earlier job for the same PDF. */
 export interface UploadResult extends JobStatus {
   cached: boolean; // true: already explained, nothing new runs (no new cost)
+  upload?: UploadPermit | null; // a new PDF: where to send the file; null when cached
 }
 
 export interface Slide {

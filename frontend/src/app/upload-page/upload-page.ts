@@ -11,6 +11,7 @@ import { JobStatus } from '../models';
 /** Friendly names for the pipeline stages (JobStatus.stage). */
 const STAGES: Record<string, string> = {
   uploaded: 'Starting',
+  queued: 'Starting',
   extract: 'Reading the PDF',
   map: 'Mapping the deck',
   route: 'Sorting slide types',
@@ -23,11 +24,15 @@ const STAGES: Record<string, string> = {
   done: 'Done',
 };
 
-/** What to tell the user when POST /upload fails. */
+/** Bigger files are refused here, before anything is sent (S3 would refuse them too). */
+const MAX_UPLOAD_MB = 50; // = MAX_UPLOAD_MB in config.py
+
+/** What to tell the user when /upload-url or the upload itself fails. */
 function uploadError(err: HttpErrorResponse): string {
   if (err.status === 400 && typeof err.error?.detail === 'string') {
-    return err.error.detail; // the server's reason: empty, not a PDF, too big, locked
+    return err.error.detail; // the server's reason
   }
+  if (err.status === 403) return 'The upload was refused. Please try again.'; // e.g. an expired permit
   if (err.status === 0) return 'Could not reach the server. Is it running (uv run slide-api)?';
   return 'Upload failed. Please try again.';
 }
@@ -55,12 +60,18 @@ export class UploadPage {
     return STAGES[stage] ?? stage;
   });
 
-  /** Keep the chosen file if it is a PDF. */
+  /** Keep the chosen file if it is a PDF and not too big. */
   protected pick(files: FileList | null): void {
     const chosen = files?.[0] ?? null;
-    const isPdf = chosen?.name.toLowerCase().endsWith('.pdf') ?? false;
-    this.file.set(isPdf ? chosen : null);
-    this.error.set(chosen && !isPdf ? 'Please choose a PDF file' : null);
+    const problem = !chosen
+      ? null
+      : !chosen.name.toLowerCase().endsWith('.pdf')
+        ? 'Please choose a PDF file'
+        : chosen.size > MAX_UPLOAD_MB * 1024 * 1024
+          ? `The file is larger than ${MAX_UPLOAD_MB} MB.`
+          : null;
+    this.file.set(problem ? null : chosen);
+    this.error.set(problem);
   }
 
   protected start(): void {

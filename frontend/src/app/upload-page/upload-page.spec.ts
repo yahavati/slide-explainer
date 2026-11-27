@@ -6,6 +6,23 @@ import { provideRouter } from '@angular/router';
 import { API_BASE } from '../api.service';
 import { UploadPage } from './upload-page';
 
+const NEW_JOB = {
+  job_id: 'abc',
+  status: 'processing',
+  stage: 'uploaded',
+  done: 0,
+  total: 0,
+  cost_usd: 0,
+  error: null,
+  cached: false,
+  upload: { url: 'https://storage.test/', fields: { key: 'uploads/abc.pdf' } },
+};
+
+/** The first request (/upload-url) waits for the fingerprint, which takes a moment. */
+function nextRequest(server: HttpTestingController, url: string) {
+  return vi.waitFor(() => server.expectOne(url));
+}
+
 // The test browser (jsdom) has no DataTransfer, so build a one-file FileList by hand.
 function fileList(file: File): FileList {
   return { 0: file, length: 1, item: () => file } as unknown as FileList;
@@ -31,6 +48,20 @@ describe('UploadPage', () => {
     expect(fixture.nativeElement.querySelector('button.primary').disabled).toBe(true);
   });
 
+  it('refuses a PDF over 50 MB before sending anything', async () => {
+    const fixture = TestBed.createComponent(UploadPage);
+    const page = fixture.componentInstance as any;
+    const big = new File(['%PDF'], 'big.pdf');
+    Object.defineProperty(big, 'size', { value: 51 * 1024 * 1024 }); // no real 51 MB needed
+
+    page.pick(fileList(big));
+    await fixture.whenStable();
+
+    expect(page.file()).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('larger than 50 MB');
+    TestBed.inject(HttpTestingController).verify(); // nothing was sent
+  });
+
   it('uploads the PDF and shows the job stage', async () => {
     const fixture = TestBed.createComponent(UploadPage);
     const page = fixture.componentInstance as any;
@@ -38,15 +69,15 @@ describe('UploadPage', () => {
 
     page.pick(fileList(new File(['%PDF'], 'deck.pdf')));
     page.start();
-    server.expectOne(`${API_BASE}/upload`).flush({
-      job_id: 'abc',
-      status: 'processing',
+    (await nextRequest(server, `${API_BASE}/upload-url`)).flush(NEW_JOB);
+    server.expectOne('https://storage.test/').flush(''); // the file, sent to the permit's address
+    await new Promise((r) => setTimeout(r)); // let the poll timer fire once
+    server.expectOne(`${API_BASE}/jobs/abc`).flush({
+      ...NEW_JOB,
       stage: 'explain',
       done: 3,
       total: 10,
       cost_usd: 0.25,
-      error: null,
-      cached: false,
     });
     await fixture.whenStable();
 
@@ -63,12 +94,13 @@ describe('UploadPage', () => {
 
     page.pick(fileList(new File(['%PDF'], 'deck.pdf')));
     page.start();
-    server
-      .expectOne(`${API_BASE}/upload`)
-      .flush({ detail: 'This PDF is password-protected.' }, { status: 400, statusText: 'Bad' });
+    (await nextRequest(server, `${API_BASE}/upload-url`)).flush(
+      { detail: 'Missing or invalid sha256' },
+      { status: 400, statusText: 'Bad' },
+    );
     await fixture.whenStable();
 
-    expect(fixture.nativeElement.textContent).toContain('This PDF is password-protected.');
+    expect(fixture.nativeElement.textContent).toContain('Missing or invalid sha256');
   });
 
   it('lists the warnings of a finished deck', async () => {
@@ -107,7 +139,7 @@ describe('UploadPage', () => {
       cost_usd: 1.4,
       error: null,
     };
-    server.expectOne(`${API_BASE}/upload`).flush({ ...done, cached: true });
+    (await nextRequest(server, `${API_BASE}/upload-url`)).flush({ ...done, cached: true });
     await new Promise((r) => setTimeout(r)); // let the poll timer fire once
     server.expectOne(`${API_BASE}/jobs/abc`).flush(done); // the poll's answer has no "cached"
     await fixture.whenStable();

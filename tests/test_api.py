@@ -1,5 +1,6 @@
 """The local API with a fake pipeline: no PDF processing, no LLM calls, no cost."""
 
+import hashlib
 import json
 
 import pymupdf
@@ -71,6 +72,16 @@ def fake_save(state, out_dir, tracker):
     (out_dir / "summary.md").write_text("sum", encoding="utf-8")
 
 
+def upload(client: TestClient, data: bytes = PDF[1]) -> dict:
+    """The browser's two requests: /upload-url with the fingerprint, then the file if new."""
+    job = client.post("/upload-url", json={"sha256": hashlib.sha256(data).hexdigest()}).json()
+    if job["upload"]:
+        files = {"file": ("deck.pdf", data, "application/pdf")}
+        sent = client.post(job["upload"]["url"], data=job["upload"]["fields"], files=files)
+        assert sent.status_code == 204  # like S3: stored, nothing to say
+    return job
+
+
 @pytest.fixture
 def make_client(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "LLMClient", lambda tracker: type("C", (), {"tracker": tracker})())
@@ -85,7 +96,7 @@ def make_client(tmp_path, monkeypatch):
 def test_upload_runs_job_to_done(make_client):
     client = make_client()
 
-    job = client.post("/upload", files={"file": PDF}).json()
+    job = upload(client)
     # TestClient runs background tasks before returning, so the job is already finished
     status = client.get(f"/jobs/{job['job_id']}").json()
 
@@ -94,9 +105,41 @@ def test_upload_runs_job_to_done(make_client):
     assert status["done"] == 1 and status["total"] == 1 and status["cost_usd"] == 0.5
 
 
-def test_rejects_non_pdf(make_client):
-    r = make_client().post("/upload", files={"file": ("a.txt", b"x", "text/plain")})
+@pytest.mark.parametrize("sha256", ["", "abc", "Z" * 64])
+def test_upload_url_refuses_a_bad_fingerprint(make_client, sha256):
+    r = make_client().post("/upload-url", json={"sha256": sha256})
     assert r.status_code == 400
+
+
+def test_a_new_pdf_gets_a_permit(make_client):
+    job = make_client().post("/upload-url", json={"sha256": "1" * 64}).json()
+
+    assert job["cached"] is False and job["stage"] == "uploaded"
+    assert job["upload"]["url"].endswith("/upload-file")
+    assert job["upload"]["fields"] == {"key": f"uploads/{job['job_id']}.pdf"}
+
+
+def test_upload_file_takes_only_a_file_for_a_waiting_job(make_client):
+    client = make_client()
+    job = upload(client)  # done: its file was already taken
+    files = {"file": ("deck.pdf", PDF[1], "application/pdf")}
+
+    for key in [f"uploads/{job['job_id']}.pdf", "uploads/" + "0" * 32 + ".pdf", "../x"]:
+        r = client.post("/upload-file", data={"key": key}, files=files)
+        assert r.status_code == 403  # like S3 refusing a bad permit
+
+
+def test_a_different_file_than_the_fingerprint_fails(make_client):
+    runs = []
+    client = make_client(lambda *args, **kw: runs.append(1))
+    job = client.post("/upload-url", json={"sha256": hashlib.sha256(PDF[1]).hexdigest()}).json()
+
+    files = {"file": ("deck.pdf", make_pdf(text="other"), "application/pdf")}
+    client.post("/upload-file", data=job["upload"]["fields"], files=files)
+    status = client.get(f"/jobs/{job['job_id']}").json()
+
+    assert status["status"] == "failed" and "not the one that was checked" in status["error"]
+    assert runs == []  # failed before any cost
 
 
 def test_unknown_job_is_404(make_client):
@@ -110,7 +153,7 @@ def test_failed_pipeline_reports_error(make_client):
         raise RuntimeError("model is down")
 
     client = make_client(broken)
-    job_id = client.post("/upload", files={"file": PDF}).json()["job_id"]
+    job_id = upload(client)["job_id"]
 
     status = client.get(f"/jobs/{job_id}").json()
     assert status["status"] == "failed"
@@ -120,7 +163,7 @@ def test_failed_pipeline_reports_error(make_client):
 
 def test_deck_gives_browser_paths_and_files_are_served(make_client):
     client = make_client()
-    job_id = client.post("/upload", files={"file": PDF}).json()["job_id"]
+    job_id = upload(client)["job_id"]
 
     deck = client.get(f"/results/{job_id}/deck.json").json()
     image = deck["slides"][0]["image_path"]
@@ -132,7 +175,7 @@ def test_deck_gives_browser_paths_and_files_are_served(make_client):
 def test_files_cannot_leave_the_job_folder(make_client, tmp_path):
     (tmp_path / "secret.env").write_text("KEY", encoding="utf-8")
     client = make_client()
-    job_id = client.post("/upload", files={"file": PDF}).json()["job_id"]
+    job_id = upload(client)["job_id"]
 
     assert client.get(f"/results/{job_id}/pages/..%2F..%2Fsecret.env").status_code == 404
     assert client.get(f"/results/{job_id}/pages/missing.png").status_code == 404
@@ -140,7 +183,7 @@ def test_files_cannot_leave_the_job_folder(make_client, tmp_path):
 
 def test_only_public_files_are_served(make_client):
     client = make_client()
-    job_id = client.post("/upload", files={"file": PDF}).json()["job_id"]
+    job_id = upload(client)["job_id"]
 
     # private, as in S3: only deck.json, export.md and pages/ are published
     for name in ["input.pdf", "job.json", "slides.json"]:
@@ -160,7 +203,7 @@ def test_uses_the_given_stores(tmp_path, monkeypatch):
             published.append((job_id, folder))
 
     client = TestClient(api.create_app(tmp_path, fake_pipeline, store, Results()))
-    job_id = client.post("/upload", files={"file": PDF}).json()["job_id"]
+    job_id = upload(client)["job_id"]
 
     assert store.load(job_id).status == "done"  # the records went to the given store
     assert published == [(job_id, tmp_path / job_id)]  # published once, when done
@@ -174,8 +217,8 @@ def test_same_pdf_twice_runs_once(make_client):
         return fake_pipeline(pdf, out_dir, client, on_stage)
 
     client = make_client(counting)
-    first = client.post("/upload", files={"file": PDF}).json()
-    second = client.post("/upload", files={"file": PDF}).json()
+    first = upload(client)
+    second = upload(client)
 
     assert len(runs) == 1  # no second pipeline run, so no new cost
     assert first["cached"] is False
@@ -185,18 +228,18 @@ def test_same_pdf_twice_runs_once(make_client):
 
 def test_different_pdf_runs_again(make_client):
     client = make_client()
-    first = client.post("/upload", files={"file": PDF}).json()
-    other = client.post("/upload", files={"file": ("b.pdf", make_pdf(text="other"), "x")}).json()
+    first = upload(client)
+    other = upload(client, make_pdf(text="other"))
 
     assert other["cached"] is False and other["job_id"] != first["job_id"]
 
 
 def test_changed_pipeline_runs_again(make_client, monkeypatch):
     client = make_client()
-    first = client.post("/upload", files={"file": PDF}).json()
+    first = upload(client)
     # e.g. a prompt was edited: the pipeline fingerprint changes
     monkeypatch.setattr("slide_explainer.cache.pipeline_version", lambda: "v2")
-    again = client.post("/upload", files={"file": PDF}).json()
+    again = upload(client)
 
     assert again["cached"] is False and again["job_id"] != first["job_id"]
 
@@ -206,15 +249,15 @@ def test_failed_job_is_not_reused(make_client):
         raise RuntimeError("model is down")
 
     client = make_client(broken)
-    first = client.post("/upload", files={"file": PDF}).json()
-    again = client.post("/upload", files={"file": PDF}).json()
+    first = upload(client)
+    again = upload(client)
 
     assert again["cached"] is False and again["job_id"] != first["job_id"]
 
 
 def test_export_downloads_the_deck_as_markdown(make_client):
     client = make_client()
-    job_id = client.post("/upload", files={"file": PDF}).json()["job_id"]
+    job_id = upload(client)["job_id"]
 
     r = client.get(f"/results/{job_id}/export.md")
 
@@ -229,7 +272,7 @@ def test_export_needs_a_finished_job(make_client):
         raise RuntimeError("model is down")
 
     client = make_client(broken)
-    job_id = client.post("/upload", files={"file": PDF}).json()["job_id"]
+    job_id = upload(client)["job_id"]
 
     assert client.get(f"/results/{job_id}/export.md").status_code == 409
     assert client.get("/results/" + "0" * 32 + "/export.md").status_code == 404
@@ -245,21 +288,23 @@ def test_export_needs_a_finished_job(make_client):
         (make_pdf(pages=3), "This PDF has 3 pages; the limit is 2."),
     ],
 )
-def test_bad_uploads_are_refused_before_any_cost(make_client, monkeypatch, data, message):
+def test_bad_uploads_fail_with_the_reason_before_any_cost(make_client, monkeypatch, data, message):
     monkeypatch.setattr("slide_explainer.ingest.pdf_extractor.MAX_PAGES", 2)
     runs = []
     client = make_client(lambda *args, **kw: runs.append(1))
 
-    r = client.post("/upload", files={"file": ("deck.pdf", data, "application/pdf")})
+    job_id = upload(client, data)["job_id"]  # stored like S3 would, then checked
+    status = client.get(f"/jobs/{job_id}").json()
 
-    assert r.status_code == 400 and r.json()["detail"].startswith(message)
+    assert status["status"] == "failed" and status["error"].startswith(message)
     assert runs == []
 
 
-def test_too_large_upload_is_refused(make_client, monkeypatch):
+def test_too_large_upload_fails(make_client, monkeypatch):
     monkeypatch.setattr("slide_explainer.ingest.pdf_extractor.MAX_UPLOAD_MB", 0)
-    r = make_client().post("/upload", files={"file": PDF})
-    assert r.status_code == 400 and "larger than 0 MB" in r.json()["detail"]
+    client = make_client()
+    job_id = upload(client)["job_id"]
+    assert "larger than 0 MB" in client.get(f"/jobs/{job_id}").json()["error"]
 
 
 def test_restart_fails_unfinished_jobs_so_they_can_run_again(make_client, tmp_path):
@@ -271,7 +316,7 @@ def test_restart_fails_unfinished_jobs_so_they_can_run_again(make_client, tmp_pa
 
     client = make_client()  # "the server starts"
     status = client.get("/jobs/" + "a" * 32).json()
-    again = client.post("/upload", files={"file": PDF}).json()
+    again = upload(client)
 
     assert status["status"] == "failed" and "restarted" in status["error"]
     assert again["cached"] is False and again["job_id"] != "a" * 32
@@ -283,7 +328,7 @@ def test_done_job_lists_what_is_missing(make_client):
         return state.model_copy(update={"warnings": ["The quiz could not be written."]})
 
     client = make_client(no_quiz)
-    job_id = client.post("/upload", files={"file": PDF}).json()["job_id"]
+    job_id = upload(client)["job_id"]
     status = client.get(f"/jobs/{job_id}").json()
 
     assert status["status"] == "done"
