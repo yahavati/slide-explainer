@@ -6,7 +6,7 @@ import pymupdf
 import pytest
 from fastapi.testclient import TestClient
 
-from slide_explainer import api
+from slide_explainer import api, runner
 from slide_explainer.llm.cost import CallRecord, Usage
 from slide_explainer.schemas import DeckState, Slide
 
@@ -73,8 +73,8 @@ def fake_save(state, out_dir, tracker):
 
 @pytest.fixture
 def make_client(tmp_path, monkeypatch):
-    monkeypatch.setattr(api, "LLMClient", lambda tracker: type("C", (), {"tracker": tracker})())
-    monkeypatch.setattr(api, "save_results", fake_save)
+    monkeypatch.setattr(runner, "LLMClient", lambda tracker: type("C", (), {"tracker": tracker})())
+    monkeypatch.setattr(runner, "save_results", fake_save)
 
     def make(pipeline=fake_pipeline):
         return TestClient(api.create_app(tmp_path, pipeline))
@@ -150,8 +150,8 @@ def test_only_public_files_are_served(make_client):
 def test_uses_the_given_stores(tmp_path, monkeypatch):
     from slide_explainer.jobs import FileJobStore
 
-    monkeypatch.setattr(api, "LLMClient", lambda tracker: type("C", (), {"tracker": tracker})())
-    monkeypatch.setattr(api, "save_results", fake_save)
+    monkeypatch.setattr(runner, "LLMClient", lambda tracker: type("C", (), {"tracker": tracker})())
+    monkeypatch.setattr(runner, "save_results", fake_save)
     published = []
     store = FileJobStore(tmp_path / "records")
 

@@ -7,6 +7,7 @@ records in DynamoDB, and the code that calls save / load stays the same.
 
 import argparse
 import json
+import re
 import shutil
 import threading
 import uuid
@@ -18,6 +19,8 @@ from pydantic import BaseModel
 from slide_explainer.config import OUTPUT_DIR
 from slide_explainer.llm.cost import CallRecord, CostTracker
 from slide_explainer.schemas import DeckState
+
+JOB_ID = re.compile(r"^[0-9a-f]{32}$")  # uuid4().hex: anything else is not a job
 
 
 class JobStatus(BaseModel):

@@ -41,5 +41,10 @@ def pipeline_version() -> str:
 
 def cache_key(pdf_bytes: bytes) -> str:
     """The same PDF (byte for byte) + the same pipeline -> the same key."""
-    pdf = hashlib.sha256(pdf_bytes).hexdigest()
-    return hashlib.sha256(f"{pdf}:{pipeline_version()}".encode()).hexdigest()
+    return cache_key_from_hash(hashlib.sha256(pdf_bytes).hexdigest())
+
+
+def cache_key_from_hash(pdf_sha256: str) -> str:
+    """The same key when only the PDF's SHA-256 is known (AWS: the browser computes it,
+    so the cache is checked before the upload)."""
+    return hashlib.sha256(f"{pdf_sha256}:{pipeline_version()}".encode()).hexdigest()

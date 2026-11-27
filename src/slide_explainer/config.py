@@ -52,3 +52,6 @@ MAX_CRITIC_RETRIES = 2  # rewrites per slide after a rejection (CLAUDE.md)
 # Upload limits, checked before anything is paid for (a 150-page deck costs about $6)
 MAX_UPLOAD_MB = 50
 MAX_PAGES = 150
+# AWS (week 7): names of the resources infra/ creates, set on each Lambda as env variables
+JOBS_TABLE = os.getenv("SLIDE_EXPLAINER_JOBS_TABLE", "slide-explainer-jobs")  # DynamoDB
+DATA_BUCKET = os.getenv("SLIDE_EXPLAINER_DATA_BUCKET", "")  # S3: uploads/ and results/

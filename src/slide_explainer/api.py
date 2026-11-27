@@ -11,7 +11,6 @@ Interactive docs (try every endpoint in the browser): http://localhost:8000/docs
 """
 
 import logging
-import re
 import uuid
 from pathlib import Path
 
@@ -21,11 +20,10 @@ from fastapi.responses import FileResponse
 
 from slide_explainer.cache import cache_key
 from slide_explainer.config import OUTPUT_DIR
-from slide_explainer.errors import RESTARTED, user_message
-from slide_explainer.graph import deck_warnings, run_pipeline, save_results
+from slide_explainer.errors import RESTARTED
+from slide_explainer.graph import run_pipeline
 from slide_explainer.ingest.pdf_extractor import pdf_problem
-from slide_explainer.jobs import FileJobStore, JobStatus, JobStore, ProgressTracker
-from slide_explainer.llm.client import LLMClient
+from slide_explainer.jobs import JOB_ID, FileJobStore, JobStatus, JobStore
 from slide_explainer.results import (
     LocalResultStore,
     ResultStore,
@@ -34,11 +32,11 @@ from slide_explainer.results import (
     is_public,
     write_public_files,
 )
+from slide_explainer.runner import run_job
 
 log = logging.getLogger(__name__)
 
 ANGULAR_DEV = "http://localhost:4200"  # the Angular dev server (ng serve)
-JOB_ID = re.compile(r"^[0-9a-f]{32}$")  # uuid4().hex
 
 
 class UploadResult(JobStatus):
@@ -71,19 +69,6 @@ def create_app(
             raise HTTPException(404, "No such job")
         return job
 
-    def run_job(job: JobStatus, pdf: Path) -> None:
-        tracker = ProgressTracker(store, job)
-        try:
-            state = pipeline(pdf, pdf.parent, LLMClient(tracker), on_stage=tracker.set_stage)
-            save_results(state, pdf.parent, tracker)
-            results.publish(job.job_id, pdf.parent)  # the browser can read the files now
-            job.status, job.stage = "done", "done"
-            job.warnings = deck_warnings(state)
-        except Exception as error:  # the page must learn about it, not wait forever
-            log.exception("job %s failed", job.job_id)
-            job.status, job.error = "failed", user_message(error)  # details are in the log
-        tracker.update()
-
     @app.post("/upload")
     def upload(file: UploadFile, background: BackgroundTasks) -> UploadResult:
         if not (file.filename or "").lower().endswith(".pdf"):
@@ -102,7 +87,7 @@ def create_app(
         pdf = root / job.job_id / "input.pdf"
         pdf.parent.mkdir(parents=True, exist_ok=True)  # any JobStore, not only the file one
         pdf.write_bytes(data)
-        background.add_task(run_job, job, pdf)  # runs after this response is sent
+        background.add_task(run_job, job, pdf, store, results, pipeline)  # after the response
         return UploadResult(**job.model_dump())
 
     @app.get("/jobs/{job_id}")

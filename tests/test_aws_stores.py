@@ -3,47 +3,16 @@
 import time
 
 import boto3
-import pytest
-from moto import mock_aws
 
 from slide_explainer.aws_stores import (
-    CACHE_INDEX,
     TIMED_OUT,
     DynamoJobStore,
     S3ResultStore,
 )
 from slide_explainer.jobs import JobStatus
 from slide_explainer.results import write_public_files
+from tests.conftest import BUCKET, TABLE
 from tests.test_results import write_outputs
-
-TABLE, BUCKET = "jobs", "slide-explainer-test"
-
-
-@pytest.fixture
-def aws(monkeypatch):
-    """A fake AWS with the table and bucket the app expects (infra/ will create the real ones)."""
-    for name in ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"]:
-        monkeypatch.setenv(name, "testing")  # fake keys: nothing can reach real AWS
-    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
-    with mock_aws():
-        boto3.client("dynamodb").create_table(
-            TableName=TABLE,
-            KeySchema=[{"AttributeName": "job_id", "KeyType": "HASH"}],
-            AttributeDefinitions=[
-                {"AttributeName": "job_id", "AttributeType": "S"},
-                {"AttributeName": "cache_key", "AttributeType": "S"},
-            ],
-            GlobalSecondaryIndexes=[
-                {
-                    "IndexName": CACHE_INDEX,
-                    "KeySchema": [{"AttributeName": "cache_key", "KeyType": "HASH"}],
-                    "Projection": {"ProjectionType": "ALL"},
-                }
-            ],
-            BillingMode="PAY_PER_REQUEST",  # on-demand: pay per read/write, nothing when idle
-        )
-        boto3.client("s3").create_bucket(Bucket=BUCKET)
-        yield
 
 
 def job(job_id="a" * 32, status="processing", key="k1", **more) -> JobStatus:
