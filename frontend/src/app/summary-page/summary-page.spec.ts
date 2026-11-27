@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
-import { API_BASE } from '../api.service';
+import { RESULTS_BASE } from '../api.service';
 import { Deck } from '../models';
 import { SummaryPage } from './summary-page';
 
@@ -21,7 +21,9 @@ describe('SummaryPage', () => {
     const fixture = TestBed.createComponent(SummaryPage);
     fixture.componentRef.setInput('id', 'abc');
     fixture.detectChanges();
-    const request = TestBed.inject(HttpTestingController).expectOne(`${API_BASE}/jobs/abc/deck`);
+    const request = TestBed.inject(HttpTestingController).expectOne(
+      `${RESULTS_BASE}/abc/deck.json`,
+    );
     if (answer.status) request.flush('', { status: answer.status, statusText: 'Error' });
     else request.flush(answer.deck as object);
     await fixture.whenStable();

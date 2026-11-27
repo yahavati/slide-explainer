@@ -3,7 +3,7 @@ import threading
 
 import pytest
 
-from slide_explainer.jobs import DECK_FILES, JobStatus, JobStore, import_output
+from slide_explainer.jobs import DECK_FILES, FileJobStore, JobStatus, import_output
 
 
 def write_output(folder, n_slides=3):
@@ -17,7 +17,7 @@ def write_output(folder, n_slides=3):
 
 def test_import_output_makes_a_done_job(tmp_path):
     write_output(tmp_path / "deck")
-    store = JobStore(tmp_path / "jobs")
+    store = FileJobStore(tmp_path / "jobs")
 
     job = import_output(tmp_path / "deck", store)
 
@@ -31,11 +31,11 @@ def test_import_output_refuses_an_incomplete_folder(tmp_path):
     (tmp_path / "deck" / "quiz.json").unlink()
 
     with pytest.raises(FileNotFoundError, match="quiz.json"):
-        import_output(tmp_path / "deck", JobStore(tmp_path / "jobs"))
+        import_output(tmp_path / "deck", FileJobStore(tmp_path / "jobs"))
 
 
 def test_loads_never_see_a_half_written_file_while_saving(tmp_path):
-    store = JobStore(tmp_path)
+    store = FileJobStore(tmp_path)
     store.save(JobStatus(job_id="j", status="processing"))
 
     def keep_saving():

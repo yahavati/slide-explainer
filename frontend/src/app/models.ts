@@ -80,7 +80,7 @@ export interface QuizQuestion {
   explanation: string;
 }
 
-/** What GET /jobs/{id}/deck returns: everything the presentation needs. */
+/** What deck.json holds (RESULTS_BASE/<id>/deck.json): everything the presentation needs. */
 export interface Deck {
   deck_map: DeckMap;
   slides: Slide[];

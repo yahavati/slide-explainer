@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
-import { API_BASE } from '../api.service';
+import { RESULTS_BASE } from '../api.service';
 import { Deck, Slide } from '../models';
 import { PresentationPage } from './presentation-page';
 
@@ -56,7 +56,7 @@ describe('PresentationPage', () => {
     fixture.componentRef.setInput('id', 'abc');
     fixture.componentRef.setInput('at', at);
     fixture.detectChanges();
-    TestBed.inject(HttpTestingController).expectOne(`${API_BASE}/jobs/abc/deck`).flush(deck);
+    TestBed.inject(HttpTestingController).expectOne(`${RESULTS_BASE}/abc/deck.json`).flush(deck);
     await fixture.whenStable();
     return fixture;
   }
@@ -87,7 +87,7 @@ describe('PresentationPage', () => {
     const el: HTMLElement = (await open('slide-2')).nativeElement;
 
     expect(el.querySelector('img')?.getAttribute('src')).toBe(
-      `${API_BASE}/jobs/abc/files/pages/page_002.png`,
+      `${RESULTS_BASE}/abc/pages/page_002.png`,
     );
     expect(el.querySelector('h2')?.textContent).toContain('hmax');
     expect(el.querySelector('.section')?.textContent).toBe('Heuristics');
@@ -132,9 +132,7 @@ describe('PresentationPage', () => {
     const el: HTMLElement = fixture.nativeElement;
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-    expect(el.querySelector('img')?.getAttribute('src')).toBe(
-      `${API_BASE}/jobs/abc/files/pages/b.png`,
-    );
+    expect(el.querySelector('img')?.getAttribute('src')).toBe(`${RESULTS_BASE}/abc/pages/b.png`);
     expect(el.querySelector('.steps')?.textContent).toContain('Step 2 of 3');
     expect(el.querySelectorAll('.dots i.on').length).toBe(2);
     expect(el.querySelector('h2')?.textContent).toContain('hmax'); // same explanation on every step

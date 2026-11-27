@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
-import { API_BASE } from '../api.service';
+import { RESULTS_BASE } from '../api.service';
 import { DeckTabs } from './deck-tabs';
 
 describe('DeckTabs', () => {
@@ -30,7 +30,7 @@ describe('DeckTabs', () => {
     fixture.detectChanges();
     const link = fixture.nativeElement.querySelector('a.download') as HTMLAnchorElement;
 
-    expect(link.getAttribute('href')).toBe(`${API_BASE}/jobs/abc/export.md`);
+    expect(link.getAttribute('href')).toBe(`${RESULTS_BASE}/abc/export.md`);
     expect(link.textContent).toContain('Download .md');
   });
 

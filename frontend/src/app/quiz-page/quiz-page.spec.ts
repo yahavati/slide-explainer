@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { API_BASE } from '../api.service';
+import { RESULTS_BASE } from '../api.service';
 import { Deck, QuizQuestion } from '../models';
 import { QuizPage } from './quiz-page';
 
@@ -29,7 +29,7 @@ describe('QuizPage', () => {
     fixture.componentRef.setInput('id', 'abc');
     fixture.detectChanges();
     const deck = { quiz } as unknown as Deck; // only the field this page reads
-    TestBed.inject(HttpTestingController).expectOne(`${API_BASE}/jobs/abc/deck`).flush(deck);
+    TestBed.inject(HttpTestingController).expectOne(`${RESULTS_BASE}/abc/deck.json`).flush(deck);
     await fixture.whenStable();
     return fixture;
   }

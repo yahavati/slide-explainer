@@ -1,8 +1,8 @@
 """Job status: one record per uploaded deck, so the web page can show progress.
 
-Locally each job is a job.json file in the job's folder (JobStore). In production DynamoDB
-will implement the same methods (save, load, find_reusable), and api.py / the handlers stay
-the same.
+JobStore is the interface api.py and ProgressTracker use. Locally each job is a job.json
+file in the job's folder (FileJobStore); in AWS DynamoJobStore (Part 1b) keeps the same
+records in DynamoDB, and the code that calls save / load stays the same.
 """
 
 import argparse
@@ -11,7 +11,7 @@ import shutil
 import threading
 import uuid
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Protocol
 
 from pydantic import BaseModel
 
@@ -32,8 +32,24 @@ class JobStatus(BaseModel):
     cache_key: str | None = None  # PDF + pipeline fingerprint (cache.py): finds a reusable job
 
 
-class JobStore:
-    """One job.json per job folder under `root`."""
+class JobStore(Protocol):
+    """What a job store must do. Any class with these methods counts as a JobStore."""
+
+    def save(self, job: JobStatus) -> None: ...
+
+    def load(self, job_id: str) -> JobStatus | None: ...
+
+    def fail_unfinished(self, message: str) -> list[str]:
+        """Mark every "processing" job as failed (the server restarted); return their ids."""
+        ...
+
+    def find_reusable(self, cache_key: str) -> JobStatus | None:
+        """A done or running job for the same deck (cache.py); never a failed one."""
+        ...
+
+
+class FileJobStore:
+    """One job.json per job folder under `root` (local development)."""
 
     def __init__(self, root: Path) -> None:
         self.root = root
@@ -120,7 +136,7 @@ DECK_FILES = (
 )
 
 
-def import_output(src: Path, store: JobStore) -> JobStatus:
+def import_output(src: Path, store: FileJobStore) -> JobStatus:
     """Copy a finished slide-run output folder in as a 'done' job: test the UI with no new run."""
     missing = [f for f in DECK_FILES if not (src / f).is_file()]
     if missing:
@@ -150,6 +166,6 @@ def main() -> None:
     )
     parser.add_argument("folder", help="e.g. outputs/Planning_Delete-Relaxation")
     args = parser.parse_args()
-    job = import_output(Path(args.folder), JobStore(OUTPUT_DIR / "jobs"))
+    job = import_output(Path(args.folder), FileJobStore(OUTPUT_DIR / "jobs"))
     print(f"job {job.job_id}: {job.total} slides")
     print(f"open http://localhost:4200/deck/{job.job_id}")

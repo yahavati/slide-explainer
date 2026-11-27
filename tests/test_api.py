@@ -115,18 +115,18 @@ def test_failed_pipeline_reports_error(make_client):
     status = client.get(f"/jobs/{job_id}").json()
     assert status["status"] == "failed"
     assert status["error"] == "Something went wrong while explaining this deck."  # no raw text
-    assert client.get(f"/jobs/{job_id}/deck").status_code == 409  # no results to show
+    assert client.get(f"/results/{job_id}/deck.json").status_code == 409  # nothing to show
 
 
 def test_deck_gives_browser_paths_and_files_are_served(make_client):
     client = make_client()
     job_id = client.post("/upload", files={"file": PDF}).json()["job_id"]
 
-    deck = client.get(f"/jobs/{job_id}/deck").json()
+    deck = client.get(f"/results/{job_id}/deck.json").json()
     image = deck["slides"][0]["image_path"]
 
     assert image == "pages/page_001.png" and deck["summary"] == "sum"
-    assert client.get(f"/jobs/{job_id}/files/{image}").content == b"png"
+    assert client.get(f"/results/{job_id}/{image}").content == b"png"
 
 
 def test_files_cannot_leave_the_job_folder(make_client, tmp_path):
@@ -134,8 +134,36 @@ def test_files_cannot_leave_the_job_folder(make_client, tmp_path):
     client = make_client()
     job_id = client.post("/upload", files={"file": PDF}).json()["job_id"]
 
-    assert client.get(f"/jobs/{job_id}/files/..%2Fsecret.env").status_code == 404
-    assert client.get(f"/jobs/{job_id}/files/missing.png").status_code == 404
+    assert client.get(f"/results/{job_id}/pages/..%2F..%2Fsecret.env").status_code == 404
+    assert client.get(f"/results/{job_id}/pages/missing.png").status_code == 404
+
+
+def test_only_public_files_are_served(make_client):
+    client = make_client()
+    job_id = client.post("/upload", files={"file": PDF}).json()["job_id"]
+
+    # private, as in S3: only deck.json, export.md and pages/ are published
+    for name in ["input.pdf", "job.json", "slides.json"]:
+        assert client.get(f"/results/{job_id}/{name}").status_code == 404
+
+
+def test_uses_the_given_stores(tmp_path, monkeypatch):
+    from slide_explainer.jobs import FileJobStore
+
+    monkeypatch.setattr(api, "LLMClient", lambda tracker: type("C", (), {"tracker": tracker})())
+    monkeypatch.setattr(api, "save_results", fake_save)
+    published = []
+    store = FileJobStore(tmp_path / "records")
+
+    class Results:
+        def publish(self, job_id, folder):
+            published.append((job_id, folder))
+
+    client = TestClient(api.create_app(tmp_path, fake_pipeline, store, Results()))
+    job_id = client.post("/upload", files={"file": PDF}).json()["job_id"]
+
+    assert store.load(job_id).status == "done"  # the records went to the given store
+    assert published == [(job_id, tmp_path / job_id)]  # published once, when done
 
 
 def test_same_pdf_twice_runs_once(make_client):
@@ -188,7 +216,7 @@ def test_export_downloads_the_deck_as_markdown(make_client):
     client = make_client()
     job_id = client.post("/upload", files={"file": PDF}).json()["job_id"]
 
-    r = client.get(f"/jobs/{job_id}/export.md")
+    r = client.get(f"/results/{job_id}/export.md")
 
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/markdown")
     assert r.headers["content-disposition"].startswith('attachment; filename="Search_ A_.md"')
@@ -203,14 +231,8 @@ def test_export_needs_a_finished_job(make_client):
     client = make_client(broken)
     job_id = client.post("/upload", files={"file": PDF}).json()["job_id"]
 
-    assert client.get(f"/jobs/{job_id}/export.md").status_code == 409
-    assert client.get("/jobs/" + "0" * 32 + "/export.md").status_code == 404
-
-
-def test_attachment_header_keeps_a_hebrew_name():
-    header = api.attachment("חיפוש מיודע.md")
-    assert header.startswith("attachment; filename=\"deck.md\"; filename*=UTF-8''")
-    assert "%D7%97" in header  # ח, %-encoded as UTF-8
+    assert client.get(f"/results/{job_id}/export.md").status_code == 409
+    assert client.get("/results/" + "0" * 32 + "/export.md").status_code == 404
 
 
 @pytest.mark.parametrize(
@@ -242,10 +264,10 @@ def test_too_large_upload_is_refused(make_client, monkeypatch):
 
 def test_restart_fails_unfinished_jobs_so_they_can_run_again(make_client, tmp_path):
     from slide_explainer.cache import cache_key
-    from slide_explainer.jobs import JobStatus, JobStore
+    from slide_explainer.jobs import FileJobStore, JobStatus
 
     key = cache_key(PDF[1])
-    JobStore(tmp_path).save(JobStatus(job_id="a" * 32, status="processing", cache_key=key))
+    FileJobStore(tmp_path).save(JobStatus(job_id="a" * 32, status="processing", cache_key=key))
 
     client = make_client()  # "the server starts"
     status = client.get("/jobs/" + "a" * 32).json()

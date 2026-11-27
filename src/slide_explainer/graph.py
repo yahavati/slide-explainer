@@ -22,6 +22,7 @@ from slide_explainer.export import lecture_markdown
 from slide_explainer.ingest.pdf_extractor import extract_pdf, save_slides
 from slide_explainer.llm.client import LLMClient
 from slide_explainer.llm.cost import CostTracker
+from slide_explainer.results import write_public_files
 from slide_explainer.schemas import DeckState
 
 log = logging.getLogger(__name__)
@@ -191,6 +192,7 @@ def save_results(state: DeckState, out_dir: Path, tracker: CostTracker) -> None:
     (out_dir / "summary.md").write_text(state.summary or "", encoding="utf-8")
     save_quiz(state.quiz, out_dir)  # quiz.json + quiz.md
     tracker.save(out_dir / "pipeline_cost.json")
+    write_public_files(out_dir)  # deck.json + export.md: what the browser reads
 
 
 def main() -> None:

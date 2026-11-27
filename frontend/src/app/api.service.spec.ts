@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { API_BASE, ApiService } from './api.service';
+import { API_BASE, ApiService, RESULTS_BASE } from './api.service';
 import { JobStatus } from './models';
 
 // A fake server: requests are caught by HttpTestingController, nothing goes over the network.
@@ -47,12 +47,10 @@ describe('ApiService', () => {
     api.deck('abc').subscribe();
 
     expect(server.expectOne(`${API_BASE}/jobs/abc`).request.method).toBe('GET');
-    expect(server.expectOne(`${API_BASE}/jobs/abc/deck`).request.method).toBe('GET');
+    expect(server.expectOne(`${RESULTS_BASE}/abc/deck.json`).request.method).toBe('GET');
   });
 
   it('builds file URLs for images', () => {
-    expect(api.fileUrl('abc', 'pages/page_001.png')).toBe(
-      `${API_BASE}/jobs/abc/files/pages/page_001.png`,
-    );
+    expect(api.fileUrl('abc', 'pages/page_001.png')).toBe(`${RESULTS_BASE}/abc/pages/page_001.png`);
   });
 });
