@@ -68,7 +68,8 @@ def test_publish_uploads_only_the_public_files(aws, tmp_path):
     S3ResultStore(BUCKET).publish("a" * 32, tmp_path)
 
     s3 = boto3.client("s3")
-    keys = sorted(o["Key"] for o in s3.list_objects_v2(Bucket=BUCKET)["Contents"])
+    listed = s3.list_objects_v2(Bucket=BUCKET, Prefix="results/")["Contents"]
+    keys = sorted(o["Key"] for o in listed)
     prefix = "results/" + "a" * 32 + "/"
     assert keys == [prefix + "deck.json", prefix + "export.md", prefix + "pages/page_001.png"]
     deck = s3.head_object(Bucket=BUCKET, Key=prefix + "deck.json")
@@ -77,3 +78,23 @@ def test_publish_uploads_only_the_public_files(aws, tmp_path):
     assert deck["ContentType"] == "application/json" and image["ContentType"] == "image/png"
     assert export["ContentType"].startswith("text/markdown")
     assert export["ContentDisposition"].startswith('attachment; filename="deck.md"')  # Hebrew
+
+
+def test_publish_keeps_the_other_outputs_private(aws, tmp_path):
+    write_outputs(tmp_path)
+    (tmp_path / "pages").mkdir()
+    (tmp_path / "pages" / "page_001.png").write_bytes(b"png")
+    (tmp_path / "input.pdf").write_bytes(b"%PDF")
+    (tmp_path / "job.json").write_text("{}", encoding="utf-8")
+    write_public_files(tmp_path)
+
+    S3ResultStore(BUCKET).publish("a" * 32, tmp_path)
+
+    s3 = boto3.client("s3")
+    listed = s3.list_objects_v2(Bucket=BUCKET, Prefix="outputs/")["Contents"]
+    names = {o["Key"].removeprefix("outputs/" + "a" * 32 + "/") for o in listed}
+    assert "explanations.json" in names  # an intermediate file is kept
+    assert not names & {"input.pdf", "job.json", "deck.json", "export.md"}  # kept elsewhere
+    assert not any(name.startswith("pages") for name in names)  # images are in results/
+    head = s3.head_object(Bucket=BUCKET, Key="outputs/" + "a" * 32 + "/explanations.json")
+    assert head["ContentType"] == "application/json"

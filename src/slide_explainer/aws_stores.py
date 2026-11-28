@@ -79,11 +79,22 @@ CONTENT_TYPES = {
 }
 
 
-class S3ResultStore:
-    """Uploads a finished job's public files to s3://<bucket>/results/<job_id>/..."""
+# not copied to outputs/: kept elsewhere already (uploads/, DynamoDB, results/)
+NOT_KEPT = {"input.pdf", "job.json", *PUBLIC_FILES}
 
-    def __init__(self, bucket: str, client=None, prefix: str = "results/") -> None:
-        self.bucket, self.prefix = bucket, prefix
+
+class S3ResultStore:
+    """Uploads a finished job's public files to s3://<bucket>/results/<job_id>/...
+    and the other pipeline outputs to the private outputs/<job_id>/ (never served)."""
+
+    def __init__(
+        self,
+        bucket: str,
+        client=None,
+        prefix: str = "results/",
+        private_prefix: str = "outputs/",
+    ) -> None:
+        self.bucket, self.prefix, self.private_prefix = bucket, prefix, private_prefix
         self.s3 = client or boto3.client("s3")
 
     def publish(self, job_id: str, folder: Path) -> None:
@@ -95,3 +106,13 @@ class S3ResultStore:
                 extra["ContentDisposition"] = attachment(export_title(folder))
             key = self.prefix + job_id + "/" + path.relative_to(folder).as_posix()
             self.s3.upload_file(str(path), self.bucket, key, ExtraArgs=extra)
+        self._keep_private(job_id, folder)
+
+    def _keep_private(self, job_id: str, folder: Path) -> None:
+        """Reviews, routes, first pass, costs...: Lambda deletes /tmp after the run, so
+        without this they are lost. Kept for debugging and the eval, never shown on the web."""
+        for path in sorted(folder.iterdir()):
+            if path.is_file() and path.name not in NOT_KEPT:
+                kind = CONTENT_TYPES.get(path.suffix, "application/octet-stream")
+                key = self.private_prefix + job_id + "/" + path.name
+                self.s3.upload_file(str(path), self.bucket, key, ExtraArgs={"ContentType": kind})
