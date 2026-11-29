@@ -33,13 +33,12 @@ from slide_explainer.results import (
     is_public,
     write_public_files,
 )
-from slide_explainer.runner import (
+from slide_explainer.runner import run_job, upload_problem
+from slide_explainer.uploads import (
     SHA256,
     job_id_of,
     reuse_or_create,
-    run_job,
     upload_key,
-    upload_problem,
     waiting_for_upload,
 )
 

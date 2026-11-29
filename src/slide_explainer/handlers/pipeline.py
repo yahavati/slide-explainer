@@ -13,8 +13,7 @@ import boto3
 
 from slide_explainer.aws_stores import DynamoJobStore, S3ResultStore
 from slide_explainer.config import JOBS_TABLE, OUTPUT_DIR
-from slide_explainer.graph import run_pipeline
-from slide_explainer.runner import job_id_of, run_job, upload_problem, waiting_for_upload
+from slide_explainer.uploads import job_id_of, waiting_for_upload
 
 log = logging.getLogger(__name__)
 
@@ -26,7 +25,12 @@ def handler(event, context):
         process(record["s3"]["bucket"]["name"], key, job_id_of(key))
 
 
-def process(bucket: str, key: str, job_id: str, pipeline=run_pipeline) -> None:
+def process(bucket: str, key: str, job_id: str, pipeline=None) -> None:
+    # The pipeline (graph, agents, PyMuPDF) takes seconds to import: imported here, inside the
+    # call (up to 15 minutes), not at start-up (Lambda allows 10 seconds).
+    from slide_explainer.graph import run_pipeline
+    from slide_explainer.runner import run_job, upload_problem
+
     store = DynamoJobStore(JOBS_TABLE)
     job = store.load(job_id)
     if not waiting_for_upload(job):
@@ -42,7 +46,7 @@ def process(bucket: str, key: str, job_id: str, pipeline=run_pipeline) -> None:
             job.status, job.error = "failed", problem
             store.save(job)
             return
-        run_job(job, pdf, store, S3ResultStore(bucket), pipeline)
+        run_job(job, pdf, store, S3ResultStore(bucket), pipeline or run_pipeline)
     finally:
         shutil.rmtree(folder, ignore_errors=True)  # a warm Lambda keeps /tmp: clean it
 

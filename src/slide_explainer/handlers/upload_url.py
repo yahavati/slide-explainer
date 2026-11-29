@@ -12,7 +12,7 @@ import boto3
 from slide_explainer.aws_stores import DynamoJobStore
 from slide_explainer.config import DATA_BUCKET, JOBS_TABLE, MAX_UPLOAD_MB
 from slide_explainer.handlers.common import respond
-from slide_explainer.runner import SHA256, reuse_or_create, upload_key
+from slide_explainer.uploads import SHA256, reuse_or_create, upload_key
 
 PERMIT_SECONDS = 300  # the upload must start within 5 minutes
 

@@ -6,6 +6,8 @@ The tests build the events API Gateway and S3 would send, and call handler(event
 import hashlib
 import json
 import os
+import subprocess
+import sys
 
 import boto3
 import pytest
@@ -151,3 +153,16 @@ def test_the_api_key_comes_from_parameter_store(aws, monkeypatch):
     pipeline.load_api_key()
 
     assert os.environ["ANTHROPIC_API_KEY"] == "fake-key"
+
+
+def test_handlers_start_without_the_pipeline():
+    """Lambda gives a function 10 seconds to start; the pipeline (PyMuPDF...) takes longer to
+    import on a small Lambda. So no handler may import it at the top: a fresh Python checks."""
+    code = (
+        "import sys; "
+        "import slide_explainer.handlers.pipeline, slide_explainer.handlers.status; "
+        "import slide_explainer.handlers.upload_url; "
+        "print(sorted({'pymupdf', 'slide_explainer.graph'} & set(sys.modules)))"
+    )
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert run.stdout.strip() == "[]"
