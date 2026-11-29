@@ -2,17 +2,18 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, from, map, of, switchMap } from 'rxjs';
 
+import { environment } from '../environments/environment';
 import { sha256 } from './fingerprint';
 import { Deck, JobStatus, UploadPermit, UploadResult } from './models';
 
-/** The FastAPI server (api.py). In production (week 7) this becomes the API Gateway address. */
-export const API_BASE = 'http://localhost:8000';
+/** The backend: the FastAPI server locally, API Gateway in AWS (src/environments/). */
+export const API_BASE = environment.apiBase;
 
 /**
  * Where a finished job's files are read from: <RESULTS_BASE>/<job id>/deck.json, export.md,
- * pages/*.png. Locally the FastAPI server; in AWS (week 7) S3 through CloudFront.
+ * pages/*.png. Locally the FastAPI server; in AWS CloudFront, in front of S3 results/.
  */
-export const RESULTS_BASE = `${API_BASE}/results`;
+export const RESULTS_BASE = environment.resultsBase;
 
 /** The one place that talks to the backend. Components ask Angular for it with inject(). */
 @Injectable({ providedIn: 'root' })
