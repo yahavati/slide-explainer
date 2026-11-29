@@ -1,7 +1,7 @@
 {
   "CORSRules": [
     {
-      "AllowedOrigins": ["http://localhost:4200"],
+      "AllowedOrigins": ["http://localhost:4200", "https://d29s2oz4k6vmpn.cloudfront.net"],
       "AllowedMethods": ["POST"],
       "AllowedHeaders": ["*"],
       "MaxAgeSeconds": 3000
