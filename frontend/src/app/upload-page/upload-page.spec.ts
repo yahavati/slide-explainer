@@ -148,5 +148,33 @@ describe('UploadPage', () => {
     expect(text).toContain('no new cost');
     expect(text).not.toContain('Cost so far');
     expect(text).toContain('Open presentation');
+    expect(text).not.toContain('already being explained');
+  });
+
+  it('says when the same PDF is still being explained, and follows that run', async () => {
+    const fixture = TestBed.createComponent(UploadPage);
+    const page = fixture.componentInstance as any;
+    const server = TestBed.inject(HttpTestingController);
+
+    page.pick(fileList(new File(['%PDF'], 'deck.pdf')));
+    page.start();
+    const running = {
+      job_id: 'abc',
+      status: 'processing',
+      stage: 'explain',
+      done: 10,
+      total: 24,
+      cost_usd: 0.4,
+      error: null,
+    };
+    (await nextRequest(server, `${API_BASE}/upload-url`)).flush({ ...running, cached: true });
+    await new Promise((r) => setTimeout(r)); // let the poll timer fire once
+    server.expectOne(`${API_BASE}/jobs/abc`).flush(running);
+    await fixture.whenStable();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('already being explained');
+    expect(text).not.toContain('Already explained');
+    expect(text).toContain('10 / 24 slides explained'); // the earlier run's progress
   });
 });

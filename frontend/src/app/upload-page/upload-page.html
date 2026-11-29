@@ -23,7 +23,11 @@
       <p class="muted">{{ j.done }} / {{ j.total }} slides explained</p>
     }
     @if (cached()) {
-      <p class="ok">Already explained. Opened the saved result (no new cost).</p>
+      @if (j.status === 'processing') {
+        <p class="ok">This PDF is already being explained. Following that run (no new cost).</p>
+      } @else {
+        <p class="ok">Already explained. Opened the saved result (no new cost).</p>
+      }
     } @else {
       <p class="muted">Cost so far: {{ j.cost_usd | currency }}</p>
     }
