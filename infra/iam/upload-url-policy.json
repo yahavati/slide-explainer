@@ -1,0 +1,20 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "SignUploadPermits",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::slide-explainer-data-514wne/uploads/*"
+    },
+    {
+      "Sid": "CreateJobsAndCheckCache",
+      "Effect": "Allow",
+      "Action": ["dynamodb:PutItem", "dynamodb:Query"],
+      "Resource": [
+        "arn:aws:dynamodb:us-east-1:*:table/slide-explainer-jobs",
+        "arn:aws:dynamodb:us-east-1:*:table/slide-explainer-jobs/index/by_cache_key"
+      ]
+    }
+  ]
+}

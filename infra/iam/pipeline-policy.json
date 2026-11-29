@@ -1,0 +1,32 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadUploadedPdf",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::slide-explainer-data-514wne/uploads/*"
+    },
+    {
+      "Sid": "WriteResults",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": [
+        "arn:aws:s3:::slide-explainer-data-514wne/results/*",
+        "arn:aws:s3:::slide-explainer-data-514wne/outputs/*"
+      ]
+    },
+    {
+      "Sid": "JobRecords",
+      "Effect": "Allow",
+      "Action": ["dynamodb:GetItem", "dynamodb:PutItem"],
+      "Resource": "arn:aws:dynamodb:us-east-1:*:table/slide-explainer-jobs"
+    },
+    {
+      "Sid": "ReadApiKey",
+      "Effect": "Allow",
+      "Action": "ssm:GetParameter",
+      "Resource": "arn:aws:ssm:us-east-1:*:parameter/slide-explainer/anthropic-api-key"
+    }
+  ]
+}
