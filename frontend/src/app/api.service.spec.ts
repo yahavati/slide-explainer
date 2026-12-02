@@ -44,6 +44,7 @@ describe('ApiService', () => {
     const ask = await vi.waitFor(() => server.expectOne(`${API_BASE}/upload-url`));
     expect(ask.request.body).toEqual({
       sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+      language: 'auto', // the default: the deck's own language
     });
     ask.flush({ ...JOB, cached: false, upload: permit });
 
@@ -54,6 +55,14 @@ describe('ApiService', () => {
     expect(form.get('file')).toBe(file);
     send.flush(''); // S3 answers with no body
     expect(received?.job_id).toBe('abc');
+  });
+
+  it('sends the chosen language with the fingerprint', async () => {
+    api.upload(new File(['abc'], 'deck.pdf'), 'he').subscribe();
+
+    const ask = await vi.waitFor(() => server.expectOne(`${API_BASE}/upload-url`));
+    expect(ask.request.body.language).toBe('he');
+    ask.flush({ ...JOB, status: 'done', cached: true, upload: null });
   });
 
   it('sends no file when the PDF was already explained', async () => {

@@ -65,6 +65,8 @@ describe('PresentationPage', () => {
     const hebrew: Deck = {
       ...DECK,
       slides: DECK.slides.map((s) => ({ ...s, raw_text: 'חיפוש מיודע' })),
+      // the explanations decide the direction (direction.ts)
+      explanations: DECK.explanations.map((e) => ({ ...e, explanation: 'הסבר בעברית' })),
     };
     const fixture = await open('slide-2', hebrew);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

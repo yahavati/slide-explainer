@@ -4,7 +4,7 @@ import { Observable, from, map, of, switchMap } from 'rxjs';
 
 import { environment } from '../environments/environment';
 import { sha256 } from './fingerprint';
-import { Deck, JobStatus, UploadPermit, UploadResult } from './models';
+import { Deck, JobStatus, Language, UploadPermit, UploadResult } from './models';
 
 /** The backend: the FastAPI server locally, API Gateway in AWS (src/environments/). */
 export const API_BASE = environment.apiBase;
@@ -25,10 +25,12 @@ export class ApiService {
    * 1. its fingerprint to /upload-url: a known PDF gets its earlier job back (no upload, no cost)
    * 2. a new PDF: the file itself to the permit's address (S3 in AWS), which starts the pipeline
    */
-  upload(file: File): Observable<UploadResult> {
+  upload(file: File, language: Language = 'auto'): Observable<UploadResult> {
     return from(sha256(file)).pipe(
       // from(): the Promise from sha256 as an Observable, so it can start the chain
-      switchMap((hash) => this.http.post<UploadResult>(`${API_BASE}/upload-url`, { sha256: hash })),
+      switchMap((hash) =>
+        this.http.post<UploadResult>(`${API_BASE}/upload-url`, { sha256: hash, language }),
+      ),
       // switchMap: when a step gives a value, start the next request with it
       switchMap(
         (job) =>

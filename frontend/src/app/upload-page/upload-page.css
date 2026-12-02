@@ -33,6 +33,25 @@ h1 {
   color: var(--text);
 }
 
+/* "Explanation language" and its dropdown on one row, above the Explain button */
+.language {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  color: var(--muted);
+}
+
+.language select {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
 .primary {
   display: inline-block;
   text-decoration: none;

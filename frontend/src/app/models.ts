@@ -6,6 +6,9 @@ export type SlideType = 'text' | 'diagram' | 'formula' | 'code' | 'table' | 'tit
 export type SlideRole = 'intro' | 'definition' | 'example' | 'deep_dive' | 'recap' | 'other';
 export type TransitionKind = 'deck_intro' | 'continue' | 'new_section' | 'return' | 'deck_outro';
 
+/** The explanations' language (language.py): the deck's own, Hebrew or English. */
+export type Language = 'auto' | 'he' | 'en';
+
 export interface JobStatus {
   job_id: string;
   status: 'processing' | 'done' | 'failed';
@@ -15,6 +18,7 @@ export interface JobStatus {
   cost_usd: number;
   error: string | null;
   warnings?: string[]; // a done job with parts missing, e.g. a failed summary
+  language?: Language; // chosen at upload
 }
 
 /**

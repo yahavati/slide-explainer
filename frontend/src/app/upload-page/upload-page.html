@@ -14,6 +14,14 @@
       <input type="file" accept=".pdf" hidden (change)="pick($any($event.target).files)" />
       {{ file()?.name ?? 'Drop a PDF here, or click to choose' }}
     </label>
+    <label class="language">
+      Explanation language
+      <select [value]="language()" (change)="language.set($any($event.target).value)">
+        @for (choice of languageChoices; track choice.value) {
+          <option [value]="choice.value">{{ choice.label }}</option>
+        }
+      </select>
+    </label>
     <button class="primary" (click)="start()" [disabled]="!file()">Explain</button>
   } @else {
     @let j = job()!;

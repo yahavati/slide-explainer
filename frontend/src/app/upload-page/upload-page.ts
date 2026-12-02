@@ -6,7 +6,7 @@ import { RouterLink } from '@angular/router';
 import { switchMap, takeWhile, timer } from 'rxjs';
 
 import { ApiService } from '../api.service';
-import { JobStatus } from '../models';
+import { JobStatus, Language } from '../models';
 
 /** Friendly names for the pipeline stages (JobStatus.stage). */
 const STAGES: Record<string, string> = {
@@ -39,6 +39,13 @@ function uploadError(err: HttpErrorResponse): string {
 
 const POLL_MS = 2000; // how often to ask the server for the job status
 
+/** The choices in the dropdown; the value is what the server gets. */
+const LANGUAGE_CHOICES: { value: Language; label: string }[] = [
+  { value: 'auto', label: 'Same as the slides' },
+  { value: 'he', label: 'עברית (Hebrew)' },
+  { value: 'en', label: 'English' },
+];
+
 /** Upload screen: choose a PDF, start the pipeline, watch its progress. */
 @Component({
   selector: 'app-upload-page',
@@ -53,6 +60,8 @@ export class UploadPage {
   protected readonly file = signal<File | null>(null);
   protected readonly job = signal<JobStatus | null>(null);
   protected readonly error = signal<string | null>(null);
+  protected readonly languageChoices = LANGUAGE_CHOICES;
+  protected readonly language = signal<Language>('auto'); // the explanations' language
   // kept apart from job: polling replaces job, and GET /jobs/{id} has no "cached" field
   protected readonly cached = signal(false);
   protected readonly stageLabel = computed(() => {
@@ -78,7 +87,7 @@ export class UploadPage {
     const file = this.file();
     if (!file) return;
     this.error.set(null);
-    this.api.upload(file).subscribe({
+    this.api.upload(file, this.language()).subscribe({
       next: (job) => {
         this.job.set(job);
         this.cached.set(job.cached);

@@ -87,6 +87,23 @@ describe('UploadPage', () => {
     expect(text).toContain('$0.25');
   });
 
+  it('sends the language chosen in the dropdown', async () => {
+    const fixture = TestBed.createComponent(UploadPage);
+    const page = fixture.componentInstance as any;
+    const server = TestBed.inject(HttpTestingController);
+    await fixture.whenStable();
+
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('.language select');
+    expect(select.value).toBe('auto'); // the default
+    select.value = 'he';
+    select.dispatchEvent(new Event('change')); // what the browser does when the user picks
+    page.pick(fileList(new File(['%PDF'], 'deck.pdf')));
+    page.start();
+
+    const ask = await nextRequest(server, `${API_BASE}/upload-url`);
+    expect(ask.request.body.language).toBe('he');
+  });
+
   it("shows the server's reason when it refuses the file", async () => {
     const fixture = TestBed.createComponent(UploadPage);
     const page = fixture.componentInstance as any;
