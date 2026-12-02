@@ -28,7 +28,7 @@ def upload_problem(job: JobStatus, data: bytes) -> str | None:
     """What is wrong with the uploaded file, before any cost: damaged, locked, too big,
     or not the file whose fingerprint was checked (which would poison the cache)."""
     problem = pdf_problem(data)
-    if problem is None and cache_key(data) != job.cache_key:
+    if problem is None and cache_key(data, job.language) != job.cache_key:
         problem = NOT_THE_CHECKED_FILE
     return problem
 
@@ -41,8 +41,9 @@ def run_job(
     The outputs go next to the PDF. pipeline: replaced by a fake in tests (no API cost).
     """
     tracker = ProgressTracker(store, job)  # saves live progress and cost to the store
+    client = LLMClient(tracker, language=job.language)  # the language chosen at upload
     try:
-        state = pipeline(pdf, pdf.parent, LLMClient(tracker), on_stage=tracker.set_stage)
+        state = pipeline(pdf, pdf.parent, client, on_stage=tracker.set_stage)
         save_results(state, pdf.parent, tracker)
         results.publish(job.job_id, pdf.parent)  # the browser can read the files now
         job.status, job.stage = "done", "done"

@@ -72,9 +72,10 @@ def fake_save(state, out_dir, tracker):
     (out_dir / "summary.md").write_text("sum", encoding="utf-8")
 
 
-def upload(client: TestClient, data: bytes = PDF[1]) -> dict:
+def upload(client: TestClient, data: bytes = PDF[1], language: str = "auto") -> dict:
     """The browser's two requests: /upload-url with the fingerprint, then the file if new."""
-    job = client.post("/upload-url", json={"sha256": hashlib.sha256(data).hexdigest()}).json()
+    body = {"sha256": hashlib.sha256(data).hexdigest(), "language": language}
+    job = client.post("/upload-url", json=body).json()
     if job["upload"]:
         files = {"file": ("deck.pdf", data, "application/pdf")}
         sent = client.post(job["upload"]["url"], data=job["upload"]["fields"], files=files)
@@ -83,8 +84,7 @@ def upload(client: TestClient, data: bytes = PDF[1]) -> dict:
 
 
 @pytest.fixture
-def make_client(tmp_path, monkeypatch):
-    monkeypatch.setattr(runner, "LLMClient", lambda tracker: type("C", (), {"tracker": tracker})())
+def make_client(tmp_path, monkeypatch, languages):
     monkeypatch.setattr(runner, "save_results", fake_save)
 
     def make(pipeline=fake_pipeline):
@@ -109,6 +109,33 @@ def test_upload_runs_job_to_done(make_client):
 def test_upload_url_refuses_a_bad_fingerprint(make_client, sha256):
     r = make_client().post("/upload-url", json={"sha256": sha256})
     assert r.status_code == 400
+
+
+def test_the_chosen_language_reaches_the_job_and_the_pipeline(make_client, languages):
+    client = make_client()
+
+    job_id = upload(client, language="he")["job_id"]
+
+    assert client.get(f"/jobs/{job_id}").json()["language"] == "he"
+    assert languages == ["he"]  # run_job made the LLM client with it
+
+
+def test_each_language_has_its_own_cache(make_client, languages):
+    client = make_client()
+
+    auto = upload(client)
+    hebrew = upload(client, language="he")  # the same PDF, another language: a new run
+    again = upload(client, language="he")  # the same PDF and language: the cached run
+
+    assert hebrew["cached"] is False and hebrew["job_id"] != auto["job_id"]
+    assert again["cached"] is True and again["job_id"] == hebrew["job_id"]
+    assert languages == ["auto", "he"]  # two runs, not three
+
+
+@pytest.mark.parametrize("language", ["fr", "", "HE"])
+def test_upload_url_refuses_an_unknown_language(make_client, language):
+    r = make_client().post("/upload-url", json={"sha256": "1" * 64, "language": language})
+    assert r.status_code == 400 and r.json()["detail"] == "Unknown language"
 
 
 def test_a_new_pdf_gets_a_permit(make_client):
@@ -190,10 +217,9 @@ def test_only_public_files_are_served(make_client):
         assert client.get(f"/results/{job_id}/{name}").status_code == 404
 
 
-def test_uses_the_given_stores(tmp_path, monkeypatch):
+def test_uses_the_given_stores(tmp_path, monkeypatch, languages):
     from slide_explainer.jobs import FileJobStore
 
-    monkeypatch.setattr(runner, "LLMClient", lambda tracker: type("C", (), {"tracker": tracker})())
     monkeypatch.setattr(runner, "save_results", fake_save)
     published = []
     store = FileJobStore(tmp_path / "records")

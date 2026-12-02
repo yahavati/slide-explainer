@@ -24,11 +24,10 @@ PDF = make_pdf()
 
 
 @pytest.fixture
-def lambdas(aws, monkeypatch, tmp_path):
+def lambdas(aws, monkeypatch, tmp_path, languages):
     """The handlers as on Lambda: our bucket, /tmp is tmp_path, a fake LLM client."""
     monkeypatch.setattr(upload_url, "DATA_BUCKET", BUCKET)
     monkeypatch.setattr(pipeline, "OUTPUT_DIR", tmp_path)
-    monkeypatch.setattr(runner, "LLMClient", lambda tracker: type("C", (), {"tracker": tracker})())
 
     def save(state, out_dir, tracker):
         fake_save(state, out_dir, tracker)
@@ -37,9 +36,9 @@ def lambdas(aws, monkeypatch, tmp_path):
     monkeypatch.setattr(runner, "save_results", save)
 
 
-def ask_upload(sha256) -> tuple[int, dict]:
-    """POST /upload-url, as API Gateway passes it to the Lambda."""
-    answer = upload_url.handler({"body": json.dumps({"sha256": sha256})}, None)
+def ask_upload(sha256, **more) -> tuple[int, dict]:
+    """POST /upload-url, as API Gateway passes it to the Lambda (more: e.g. language="he")."""
+    answer = upload_url.handler({"body": json.dumps({"sha256": sha256, **more})}, None)
     return answer["statusCode"], json.loads(answer["body"])
 
 
@@ -48,9 +47,11 @@ def s3_event(key: str) -> dict:
     return {"Records": [{"s3": {"bucket": {"name": BUCKET}, "object": {"key": key}}}]}
 
 
-def upload_and_run(data: bytes, fingerprint_of: bytes = PDF, run=fake_pipeline) -> JobStatus:
+def upload_and_run(
+    data: bytes, fingerprint_of: bytes = PDF, run=fake_pipeline, language: str = "auto"
+) -> JobStatus:
     """The whole AWS flow: /upload-url, the browser's upload to S3, S3 calling the pipeline."""
-    _, job = ask_upload(hashlib.sha256(fingerprint_of).hexdigest())
+    _, job = ask_upload(hashlib.sha256(fingerprint_of).hexdigest(), language=language)
     key = job["upload"]["fields"]["key"]
     boto3.client("s3").put_object(Bucket=BUCKET, Key=key, Body=data)  # the browser's upload
     pipeline.process(BUCKET, key, job["job_id"], run)  # what handler() calls for this event
@@ -71,6 +72,22 @@ def test_status_returns_the_job_card(lambdas):
 @pytest.mark.parametrize("sha256", ["", "abc", "Z" * 64, 123])
 def test_upload_url_refuses_a_bad_fingerprint(lambdas, sha256):
     assert ask_upload(sha256)[0] == 400
+
+
+@pytest.mark.parametrize("language", ["fr", "", None, 5, ["he"]])
+def test_upload_url_refuses_an_unknown_language(lambdas, language):
+    code, answer = ask_upload("1" * 64, language=language)
+    assert code == 400 and answer["detail"] == "Unknown language"
+
+
+def test_the_chosen_language_reaches_dynamodb_and_the_pipeline(lambdas, languages):
+    job = upload_and_run(PDF, language="he")
+
+    assert job.status == "done" and job.language == "he"  # read back from DynamoDB
+    assert languages == ["he"]  # run_job made the LLM client with it
+    sha256 = hashlib.sha256(PDF).hexdigest()
+    assert ask_upload(sha256, language="he")[1]["cached"] is True
+    assert ask_upload(sha256)[1]["cached"] is False  # auto: another result, not this one
 
 
 def test_upload_url_gives_a_new_pdf_a_job_and_a_permit(lambdas):

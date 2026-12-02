@@ -17,6 +17,7 @@ from typing import Literal, Protocol
 from pydantic import BaseModel
 
 from slide_explainer.config import OUTPUT_DIR
+from slide_explainer.language import Language
 from slide_explainer.llm.cost import CallRecord, CostTracker
 from slide_explainer.schemas import DeckState
 
@@ -33,6 +34,7 @@ class JobStatus(BaseModel):
     error: str | None = None
     warnings: list[str] = []  # a done job with parts missing, e.g. a failed summary
     cache_key: str | None = None  # PDF + pipeline fingerprint (cache.py): finds a reusable job
+    language: Language = "auto"  # the explanations' language, chosen at upload (language.py)
 
 
 class JobStore(Protocol):

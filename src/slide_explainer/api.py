@@ -1,7 +1,8 @@
 """Local web API for the Angular app (week 6). Run it with: uv run slide-api
 
 Endpoints (production has the same ones, behind API Gateway + Lambda):
-  POST /upload-url                   {"sha256"}: the earlier job for the same PDF (no new cost),
+  POST /upload-url                   {"sha256", "language"}: the earlier job for the same PDF
+                                     and language (no new cost),
                                      or a new job + where to send the file
   POST /upload-file                  the file (form: key + file); in AWS the browser sends it
                                      to S3 instead, and S3 starts the pipeline Lambda
@@ -25,6 +26,7 @@ from slide_explainer.config import OUTPUT_DIR
 from slide_explainer.errors import RESTARTED
 from slide_explainer.graph import run_pipeline
 from slide_explainer.jobs import JOB_ID, FileJobStore, JobStatus, JobStore
+from slide_explainer.language import LANGUAGES
 from slide_explainer.results import (
     LocalResultStore,
     ResultStore,
@@ -49,6 +51,7 @@ ANGULAR_DEV = "http://localhost:4200"  # the Angular dev server (ng serve)
 
 class UploadRequest(BaseModel):
     sha256: str  # the PDF's fingerprint, computed in the browser
+    language: str = "auto"  # checked below, as the Lambda does (400, not FastAPI's 422)
 
 
 class UploadPermit(BaseModel):
@@ -94,7 +97,9 @@ def create_app(
         """Like the Lambda: the cache check, then a 'permit' for the local stand-in for S3."""
         if not SHA256.match(body.sha256):
             raise HTTPException(400, "Missing or invalid sha256")
-        job, cached = reuse_or_create(store, body.sha256)
+        if body.language not in LANGUAGES:
+            raise HTTPException(400, "Unknown language")
+        job, cached = reuse_or_create(store, body.sha256, body.language)
         if cached:
             log.info("upload matches job %s: reusing it", job.job_id)
             return UploadResult(**job.model_dump(), cached=True)

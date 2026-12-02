@@ -9,6 +9,7 @@ import uuid
 
 from slide_explainer.cache import cache_key_from_hash
 from slide_explainer.jobs import JobStatus, JobStore
+from slide_explainer.language import Language
 
 SHA256 = re.compile(r"^[0-9a-f]{64}$")  # a SHA-256 in hex: 64 characters
 
@@ -23,13 +24,15 @@ def job_id_of(key: str) -> str:
     return key.removeprefix("uploads/").removesuffix(".pdf")
 
 
-def reuse_or_create(store: JobStore, sha256: str) -> tuple[JobStatus, bool]:
+def reuse_or_create(
+    store: JobStore, sha256: str, language: Language = "auto"
+) -> tuple[JobStatus, bool]:
     """The cache check: (the earlier job, True), or (a new job waiting for its upload, False)."""
-    key = cache_key_from_hash(sha256)
+    key = cache_key_from_hash(sha256, language)
     earlier = store.find_reusable(key)  # done, or still running (e.g. a double click)
     if earlier:
         return earlier, True
-    job = JobStatus(job_id=uuid.uuid4().hex, status="processing", cache_key=key)
+    job = JobStatus(job_id=uuid.uuid4().hex, status="processing", cache_key=key, language=language)
     store.save(job)
     return job, False
 

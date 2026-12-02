@@ -13,7 +13,7 @@ import hashlib
 from pathlib import Path
 
 from slide_explainer import config
-from slide_explainer.language import LANGUAGES, language_rule
+from slide_explainer.language import LANGUAGES, Language, language_rule
 
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 # Raise this when a code change (not a prompt or model) changes the results, e.g. overlay merging.
@@ -41,12 +41,14 @@ def pipeline_version() -> str:
     return h.hexdigest()
 
 
-def cache_key(pdf_bytes: bytes) -> str:
-    """The same PDF (byte for byte) + the same pipeline -> the same key."""
-    return cache_key_from_hash(hashlib.sha256(pdf_bytes).hexdigest())
+def cache_key(pdf_bytes: bytes, language: Language = "auto") -> str:
+    """The same PDF (byte for byte) + the same pipeline + the same language -> the same key."""
+    return cache_key_from_hash(hashlib.sha256(pdf_bytes).hexdigest(), language)
 
 
-def cache_key_from_hash(pdf_sha256: str) -> str:
+def cache_key_from_hash(pdf_sha256: str, language: Language = "auto") -> str:
     """The same key when only the PDF's SHA-256 is known (AWS: the browser computes it,
-    so the cache is checked before the upload)."""
-    return hashlib.sha256(f"{pdf_sha256}:{pipeline_version()}".encode()).hexdigest()
+    so the cache is checked before the upload). The same PDF in another language is
+    another result, so the language is part of the key."""
+    text = f"{pdf_sha256}:{pipeline_version()}:{language}"
+    return hashlib.sha256(text.encode()).hexdigest()

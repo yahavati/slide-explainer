@@ -1,13 +1,29 @@
 """Shared test setup. pytest loads this file by itself, before the tests."""
 
+from types import SimpleNamespace
+
 import boto3
 import pytest
 from moto import mock_aws
 
+from slide_explainer import runner
 from slide_explainer.aws_stores import CACHE_INDEX
 from slide_explainer.config import JOBS_TABLE
 
 TABLE, BUCKET = JOBS_TABLE, "slide-explainer-test"
+
+
+@pytest.fixture
+def languages(monkeypatch) -> list[str]:
+    """A fake LLMClient for run_job (no model, no cost); the list of languages it was made with."""
+    made: list[str] = []
+
+    def fake_client(tracker, language="auto"):
+        made.append(language)
+        return SimpleNamespace(tracker=tracker)
+
+    monkeypatch.setattr(runner, "LLMClient", fake_client)
+    return made
 
 
 @pytest.fixture
