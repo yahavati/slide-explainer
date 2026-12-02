@@ -14,9 +14,13 @@ from PIL import Image
 from pydantic import BaseModel, ValidationError
 
 from slide_explainer.config import AGENT_MODELS, IMAGE_MAX_EDGE, STRUCTURED_RETRIES, ModelConfig
+from slide_explainer.language import Language, language_rule
 from slide_explainer.llm.cost import PRICES, CallRecord, CostTracker, Usage, cost_usd
 
 log = logging.getLogger(__name__)
+
+# Their output is never shown to the student: no language rule
+NO_LANGUAGE_RULE = {"router", "critic"}
 
 
 @dataclass(frozen=True)
@@ -115,12 +119,17 @@ def _image_block(path: Path, max_edge: int) -> dict:
 class LLMClient:
     """The one entry point every agent uses: picks the model, calls it, records cost and latency."""
 
-    def __init__(self, tracker: CostTracker, provider: Provider | None = None) -> None:
+    def __init__(
+        self, tracker: CostTracker, provider: Provider | None = None, language: Language = "auto"
+    ) -> None:
         self.tracker = tracker
         self.provider = provider or AnthropicProvider()
+        self.rule = language_rule(language)  # "" for auto
 
     def complete(self, agent: str, system: str, content: Content) -> str:
         cfg = AGENT_MODELS[agent]
+        if self.rule and agent not in NO_LANGUAGE_RULE:
+            system = f"{system}\n\n{self.rule}"
         start = time.perf_counter()
         resp = self.provider.generate(cfg, system, content)
         latency = time.perf_counter() - start

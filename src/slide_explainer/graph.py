@@ -20,6 +20,7 @@ from slide_explainer.agents.transitions import save_transitions, write_all
 from slide_explainer.config import MAX_CRITIC_RETRIES, OUTPUT_DIR
 from slide_explainer.export import lecture_markdown
 from slide_explainer.ingest.pdf_extractor import extract_pdf, save_slides
+from slide_explainer.language import LANGUAGES
 from slide_explainer.llm.client import LLMClient
 from slide_explainer.llm.cost import CostTracker
 from slide_explainer.results import write_public_files
@@ -201,13 +202,22 @@ def main() -> None:
         "summarize, quiz"
     )
     parser.add_argument("pdf", help="path to the PDF deck")
-    parser.add_argument("--out", help="output folder (default: outputs/<pdf name>)")
+    parser.add_argument("--out", help="output folder (default: outputs/<pdf name>[_<language>])")
+    parser.add_argument(
+        "--language",
+        choices=LANGUAGES,
+        default="auto",
+        help="language of the explanations: auto (the deck's own), he or en",
+    )
     args = parser.parse_args()
-    out_dir = Path(args.out) if args.out else OUTPUT_DIR / Path(args.pdf).stem
+    # A folder per language: the mapper reuses a deck_map.json it finds in the folder, so a
+    # Hebrew run next to an English one would take the English section titles.
+    suffix = "" if args.language == "auto" else f"_{args.language}"
+    out_dir = Path(args.out) if args.out else OUTPUT_DIR / (Path(args.pdf).stem + suffix)
 
     tracker = CostTracker()
     start = time.perf_counter()
-    state = run_pipeline(args.pdf, out_dir, LLMClient(tracker))
+    state = run_pipeline(args.pdf, out_dir, LLMClient(tracker, language=args.language))
     seconds = time.perf_counter() - start
     save_results(state, out_dir, tracker)
     n_slides = len(state.slides)

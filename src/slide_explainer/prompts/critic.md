@@ -12,6 +12,7 @@ These are allowed, never problems:
 - rephrasing, simpler words, intuition or an analogy that adds no new fact;
 - explaining standard notation or a common term (e.g. what ℕ₀ or a priority queue is);
 - links to the given earlier slides or the deck outline;
+- writing in another language than the slide: a faithful translation is not an invention;
 - saying the slide is unclear, or pointing out an inconsistency that really is on the slide.
 
 Return a Review. `approved` is false only if there is at least one problem.

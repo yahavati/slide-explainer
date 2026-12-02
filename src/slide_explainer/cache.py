@@ -13,6 +13,7 @@ import hashlib
 from pathlib import Path
 
 from slide_explainer import config
+from slide_explainer.language import LANGUAGES, language_rule
 
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 # Raise this when a code change (not a prompt or model) changes the results, e.g. overlay merging.
@@ -34,6 +35,7 @@ def pipeline_version() -> str:
         config.ROUTER_IMAGE_MAX_EDGE,
         config.MAX_CRITIC_RETRIES,
         CODE_VERSION,
+        [language_rule(lang) for lang in LANGUAGES],  # rewording a rule gives a new key
     )
     h.update(repr(settings).encode())
     return h.hexdigest()
