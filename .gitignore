@@ -31,3 +31,6 @@ eval/data/**/*.pdf
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local AI notes
+CLAUDE.md
